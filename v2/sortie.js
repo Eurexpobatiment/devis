@@ -229,6 +229,35 @@ export async function exceljs() {
   return window.ExcelJS;
 }
 const argb = h => 'FF' + h.replace('#', '').toUpperCase();
+
+/* Plans des réserves dans le classeur (P : [{ nom, img, w, h, nums }]) : un onglet par plan, rangés par hall,
+ * titre + image du plan avec les pastilles numérotées, imprimable sur une page A4. */
+export function feuillesPlans(wb, plans, legende) {
+  const F = (o) => Object.assign({ name: 'Arial', size: 9, color: { argb: argb(C.texte) } }, o);
+  const pris = new Set(wb.worksheets.map(w => w.name.toLowerCase()));
+  (plans || []).slice().sort((a, b) => cmpHall(a.nom, b.nom)).forEach(P => {
+    let base = ('Plan ' + String(P.nom || '')).replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Plan';
+    let nom = base, k = 1;
+    while (pris.has(nom.toLowerCase())) { k++; nom = base.slice(0, 31 - String(k).length - 3) + ' (' + k + ')'; }
+    pris.add(nom.toLowerCase());
+    const portrait = P.h > P.w * 1.15;
+    const ws = wb.addWorksheet(nom, {
+      properties: { tabColor: { argb: argb('#C00000') } }, views: [{ showGridLines: false }],
+      pageSetup: { paperSize: 9, orientation: portrait ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1,
+        horizontalCentered: true, margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 } }
+    });
+    ws.getCell('A1').value = 'Plan des réserves – ' + (P.nom || '');
+    ws.getCell('A1').font = F({ size: 14, bold: true, color: { argb: argb(C.fonce) } }); ws.getRow(1).height = 22;
+    ws.getCell('A2').value = P.nums.length + ' réserve' + (P.nums.length > 1 ? 's' : '') + (legende ? ' · ' + legende : '') +
+      ' · N° : ' + P.nums.join(', ');
+    ws.getCell('A2').font = F({ size: 8, color: { argb: argb(C.gris) } });
+    ['A3', 'B3', 'C3'].forEach(c => { ws.getCell(c).border = { bottom: { style: 'medium', color: { argb: argb(C.accent) } } }; });
+    ws.getRow(3).height = 6;
+    const L = portrait ? 1000 : 1400, k2 = L / Math.max(P.w, P.h);
+    ws.addImage(wb.addImage({ base64: P.img, extension: 'jpeg' }),
+      { tl: { col: 0, row: 3.3 }, ext: { width: Math.round(P.w * k2), height: Math.round(P.h * k2) }, editAs: 'oneCell' });
+  });
+}
 const lignesTexte = (t, wch) => String(t == null ? '' : t).split('\n')
   .reduce((n, p) => n + Math.max(1, Math.ceil(p.length / (wch * 1.1))), 0);
 
@@ -356,6 +385,8 @@ export async function excel(d) {
   tot.values = ['Total', { formula: 'SUM(B4:B' + (y - 1) + ')', result: d.n }, { formula: 'SUM(C4:C' + (y - 1) + ')', result: d.ht }];
   tot.eachCell(c => { c.font = F({ bold: true, color: { argb: argb(C.fonce) } }); c.fill = fond('#E6F6F2'); });
   tot.getCell(2).alignment = { horizontal: 'center' }; tot.getCell(3).numFmt = EUR;
+
+  feuillesPlans(wb, d.plans, 'Devis ' + (d.num || '') + ' – ' + d.salon);
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

@@ -1,7 +1,7 @@
 /* Devis réserves – Eurexpo · édition de rapport : toutes les réserves de la dernière synchronisation,
  * filtrées (événement, hall, zone, lot, état, entreprise, article BPU, dates, texte), regroupées, puis sorties en PDF ou Excel. */
 import * as L from './logic.js?v=4';
-import * as OUT from './sortie.js?v=8';
+import * as OUT from './sortie.js?v=9';
 
 const C = OUT.C;
 const cmpTxt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { numeric: true, sensitivity: 'base' });
@@ -450,6 +450,8 @@ export async function excel(R) {
     tot.eachCell(c => { c.font = F({ bold: true, color: { argb: argb(C.fonce) } }); c.fill = fond('#E6F6F2'); });
     tot.getCell(2).alignment = { horizontal: 'center' }; if (R.avecMt) tot.getCell(3).numFmt = EUR;
   }
+
+  OUT.feuillesPlans(wb, R.plans, R.titre || '');
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

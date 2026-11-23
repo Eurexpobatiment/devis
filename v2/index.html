@@ -211,7 +211,7 @@
       <label class="lib" style="flex:1;min-width:180px">Sous-titre (facultatif)<input type="text" id="r-sous" placeholder="ex. État des lieux de sortie"></label>
       <label class="coche" title="Première page du PDF sur la trame de vos devis : logo, photo, nom du rapport"><input type="checkbox" id="r-garde" checked> Page de garde</label>
       <label class="coche" title="Cadre « Signature client » à la fin du PDF : nom, société, date, signature"><input type="checkbox" id="r-signature" checked> Signature client</label>
-      <label class="coche" title="Ajoute au PDF une page par plan, avec une pastille numérotée par réserve du rapport"><input type="checkbox" id="r-plans"> Plans dans le PDF</label>
+      <label class="coche" title="Ajoute une page par plan au PDF (un onglet par plan dans l'Excel), avec une pastille numérotée par réserve du rapport"><input type="checkbox" id="r-plans"> Plans (PDF et Excel)</label>
       <label class="coche" title="Ajoute au PDF les photos BatiScript des réserves du rapport, à la suite du tableau (4 par rangée)"><input type="checkbox" id="r-photos"> Photos dans le PDF</label>
     </div>
     <div class="kpis" id="r-kpis"></div>
@@ -305,11 +305,11 @@ const CONFIG = {
 
 import * as FB from './fb.js?v=7';
 import * as L from './logic.js?v=4';
-import * as OUT from './sortie.js?v=8';
+import * as OUT from './sortie.js?v=9';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=10';
+import * as RAP from './rapport.js?v=11';
 import * as PHOTOS from './photos.js?v=1';
-import * as DASH from './dashboard.js?v=4';
+import * as DASH from './dashboard.js?v=5';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -389,7 +389,8 @@ function dessinerDevis() {
       '<div class="actions">' +
       '<button class="btn petit plein" data-pdf="' + esc(s) + '" data-plans="1" title="Devis suivi des plans des réserves (pastilles numérotées)">PDF avec plans</button>' +
       '<button class="btn petit" data-pdf="' + esc(s) + '" title="Devis seul, sans les plans des réserves">PDF sans plan</button>' +
-      '<button class="btn petit" data-xls="' + esc(s) + '">Excel</button>' +
+      '<button class="btn petit" data-xls="' + esc(s) + '" data-plans="1" title="Classeur du devis, avec un onglet par plan des réserves (pastilles numérotées)">Excel avec plans</button>' +
+      '<button class="btn petit" data-xls="' + esc(s) + '" title="Classeur du devis seul, sans les plans">Excel sans plan</button>' +
       '<button class="btn petit" data-detail="' + esc(s) + '">Voir les réserves</button>' +
       '<button class="btn petit" data-envoye="' + esc(s) + '" title="Fige le devis et le range dans l\'historique">Marquer envoyé</button>' +
       '<button class="btn petit danger" data-suppr="' + esc(s) + '" title="Supprime ce devis brouillon et ses réserves ; il sera recréé à la prochaine synchronisation">Supprimer</button>' +
@@ -406,7 +407,7 @@ function dessinerHisto() {
     const envoye = L.norm(r.statut) === 'envoye';
     const d = devisHisto(r);
     const ht = d ? d.ht : r.ht, ttc = d ? d.ttc : r.ttc;
-    const pdf = d ? '<button class="btn petit" data-hpdf="' + esc(r.id) + '" data-plans="1" title="Devis suivi des plans des réserves">PDF avec plans</button><button class="btn petit" data-hpdf="' + esc(r.id) + '" title="Devis seul, sans les plans des réserves">PDF sans plan</button><button class="btn petit" data-hxls="' + esc(r.id) + '">Excel</button>'
+    const pdf = d ? '<button class="btn petit" data-hpdf="' + esc(r.id) + '" data-plans="1" title="Devis suivi des plans des réserves">PDF avec plans</button><button class="btn petit" data-hpdf="' + esc(r.id) + '" title="Devis seul, sans les plans des réserves">PDF sans plan</button><button class="btn petit" data-hxls="' + esc(r.id) + '" data-plans="1" title="Classeur du devis, avec un onglet par plan des réserves">Excel avec plans</button><button class="btn petit" data-hxls="' + esc(r.id) + '" title="Classeur du devis seul, sans les plans">Excel sans plan</button>'
       : (r.url ? '<a class="btn petit" href="' + esc(r.url) + '" target="_blank" rel="noopener">PDF (Drive)</a>' : '');
     return '<tr><td>' + esc(r.num) + '</td><td>' + esc(r.salon) + '</td><td>' + esc(r.date) + '</td><td>' +
       (envoye ? '<span class="badge">Envoyé' + (r.envoyeLe ? ' le ' + esc(r.envoyeLe) : '') + '</span>' : '<span class="badge orange">Réserves absentes de l\'import</span>') +
@@ -524,10 +525,10 @@ async function sortir(d, type, plans) {
   try {
     const r = await OUT.enregistrer(OUT.nomFichier(d, type === 'pdf' ? 'pdf' : 'xlsx'),
       type === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      () => type === 'pdf' ? (plans ? avecPlans(d).then(OUT.pdf) : OUT.pdf(d)) : OUT.excel(d),
+      () => { const f = type === 'pdf' ? OUT.pdf : OUT.excel; return plans ? avecPlans(d, type).then(f) : f(d); },
       () => attendre(type === 'pdf' ? 'Fabrication du PDF…' : 'Fabrication du fichier Excel…'));
     if (r === 'annule') return;
-    if (type === 'pdf' && d._plansMsg) toast((r === 'enregistre' ? 'Fichier enregistré. ' : '') + d._plansMsg, true);
+    if (d._plansMsg) toast((r === 'enregistre' ? 'Fichier enregistré. ' : '') + d._plansMsg, true);
     else if (r === 'enregistre') toast('Fichier enregistré.');
   } catch (e) { toast(e && e.message ? e.message : String(e), true); } finally { fini(); delete d.plans; delete d._plansMsg; }
 }
@@ -538,7 +539,8 @@ async function appelRelais(corps) {
   return fetch(CONFIG.relaisFb, { method: 'POST', headers: h, body: JSON.stringify(corps) });
 }
 // Ajoute au devis les plans des réserves (pastilles numérotées). En cas de souci, le PDF sort quand même, sans plan.
-async function avecPlans(d) {
+async function avecPlans(d, type) {
+  const quoi = type === 'xls' ? 'fichier Excel' : 'PDF';
   d._plansMsg = '';
   try {
     const P = await PLANS.pages(d.lignes.map(l => l.num), appelRelais, attendre);
@@ -549,9 +551,9 @@ async function avecPlans(d) {
     if (m.length) d._plansMsg = 'Plans : ' + m.join(' ; ') + '.';
   } catch (e) {
     console.warn('Plans des réserves :', e);
-    d.plans = []; d._plansMsg = 'PDF fabriqué sans les plans des réserves (' + (e && e.message ? e.message : e) + ').';
+    d.plans = []; d._plansMsg = (type === 'xls' ? 'Fichier Excel fabriqué' : 'PDF fabriqué') + ' sans les plans des réserves (' + (e && e.message ? e.message : e) + ').';
   }
-  attendre('Fabrication du PDF…');
+  attendre('Fabrication du ' + quoi + '…');
   return d;
 }
 const compact = d => ({ n: d.n, nc: d.nc, sansPu: d.sansPu, ht: d.ht, tva: d.tva, ttc: d.ttc, taux: d.taux,
@@ -954,7 +956,7 @@ async function sortirRapport(type) {
   if (!rows.length) return toast('Aucune réserve ne correspond à ces filtres.', true);
   if (!RP.cols.size) return toast('Cochez au moins une colonne.', true);
   const R = RAP.rapport(rows, F, { titre: $('r-titre').value, sous: $('r-sous').value, garde: $('r-garde').checked, signature: $('r-signature').checked, groupe: RP.groupe, cols: [...RP.cols], source: S.meta ? S.meta.dernierImport : '' });
-  const plans = type === 'pdf' && $('r-plans').checked, photos = type === 'pdf' && $('r-photos').checked;
+  const plans = $('r-plans').checked, photos = type === 'pdf' && $('r-photos').checked;
   let msgPlans = '';
   try {
     const r = await OUT.enregistrer(RAP.nomFichier(R, type === 'pdf' ? 'pdf' : 'xlsx'),
@@ -970,7 +972,7 @@ async function sortirRapport(type) {
           } catch (e) { console.warn('Photos des réserves :', e); msgPlans = 'PDF fabriqué sans les photos (' + (e && e.message ? e.message : e) + '). '; }
         }
         if (plans) {
-          const d = await avecPlans({ lignes: rows });
+          const d = await avecPlans({ lignes: rows }, type);
           R.plans = d.plans || []; msgPlans += d._plansMsg || '';
         }
         attendre(type === 'pdf' ? 'Fabrication du PDF…' : 'Fabrication du fichier Excel…');
@@ -1108,7 +1110,7 @@ $('vue-devis').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   if (b.id === 'reprise') return choisirReprise();
   if (b.dataset.pdf) sortir(devisPour(b.dataset.pdf), 'pdf', !!b.dataset.plans);
-  if (b.dataset.xls) sortir(devisPour(b.dataset.xls), 'xls');
+  if (b.dataset.xls) sortir(devisPour(b.dataset.xls), 'xls', !!b.dataset.plans);
   if (b.dataset.detail) detail(b.dataset.detail);
   if (b.dataset.envoye) marquerEnvoye(b.dataset.envoye);
   if (b.dataset.suppr) supprimer(b.dataset.suppr);
@@ -1117,7 +1119,7 @@ $('corps-histo').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   const r = id => S.registre.find(x => x.id === id);
   if (b.dataset.hpdf) sortir(devisHisto(r(b.dataset.hpdf)), 'pdf', !!b.dataset.plans);
-  if (b.dataset.hxls) sortir(devisHisto(r(b.dataset.hxls)), 'xls');
+  if (b.dataset.hxls) sortir(devisHisto(r(b.dataset.hxls)), 'xls', !!b.dataset.plans);
   if (b.dataset.brouillon) remettreBrouillon(b.dataset.brouillon);
 });
 window.addEventListener('beforeunload', ev => { if (BPU_EDIT || MOTS_EDIT || PARAM_EDIT) { ev.preventDefault(); ev.returnValue = ''; } });
