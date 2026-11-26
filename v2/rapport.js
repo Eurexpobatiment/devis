@@ -137,7 +137,7 @@ export function rapport(lignesFiltrees, F, o) {
 // Le fichier porte le nom du rapport, suivi du sous-titre s'il y en a un
 const propre = t => String(t || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
 export const nomFichier = (R, ext) =>
-  ((propre(R.titre) || 'Rapport des réserves') + (propre(R.sous) ? ' - ' + propre(R.sous) : '')).slice(0, 180) + '.' + ext;
+  ((propre(R.titre) || 'Rapport des réserves') + (propre(R.sous) ? ' - ' + propre(R.sous) : '')).slice(0, 170) + (R.signe ? ' - signé' : '') + '.' + ext;
 
 // Texte d'une cellule (écran, PDF) ; Excel garde les nombres
 export function texte(l, c) {
@@ -308,17 +308,28 @@ export async function pdf(R) {
     plansFin.forEach(P => contenu.push(...pagePlan(P, R.titre)));
   }
 
-  // Cadre « Signature client », à la fin du rapport (jamais coupé entre deux pages)
+  // Cadre « Signature client », à la fin du rapport (jamais coupé entre deux pages).
+  // R.signe = { nom, societe, date, img } : signature tracée à l'écran ; sinon le cadre reste vide, à signer sur papier.
   if (R.signature) {
-    const champ = lib => ({ columns: [
-      { width: 'auto', text: lib, fontSize: 8, color: C.texte },
-      { width: '*', canvas: [{ type: 'line', x1: 4, y1: 9, x2: 170, y2: 9, lineWidth: 0.5, lineColor: C.gris }] }
-    ], margin: [0, 0, 0, 9] });
+    const Sg = R.signe || null;
+    const champ = (lib, val) => val
+      ? { text: [{ text: lib + ' ', color: C.texte }, { text: val, bold: true, color: C.fonce }], fontSize: 8, margin: [0, 0, 0, 9] }
+      : { columns: [
+        { width: 'auto', text: lib, fontSize: 8, color: C.texte },
+        { width: '*', canvas: [{ type: 'line', x1: 4, y1: 9, x2: 170, y2: 9, lineWidth: 0.5, lineColor: C.gris }] }
+      ], margin: [0, 0, 0, 9] };
+    const jour = Sg ? Sg.date.toLocaleDateString('fr-FR') : '';
+    const heure = Sg ? Sg.date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
     contenu.push({ unbreakable: true, margin: [0, 18, 0, 0], columns: [
       { width: '*', text: '' },
       { width: 250, table: { widths: ['*'], body: [
         [{ text: 'Signature client', bold: true, color: '#FFFFFF', fillColor: C.fonce, fontSize: 9, margin: [4, 2, 0, 2] }],
-        [{ stack: [
+        [{ stack: Sg ? [
+          champ('Nom et qualité :', Sg.nom), champ('Société :', Sg.societe), champ('Date :', jour + ' à ' + heure),
+          { text: '« Bon pour accord »', fontSize: 8, bold: true, color: C.fonce },
+          { image: Sg.img, fit: [236, 58], alignment: 'center', margin: [0, 3, 0, 2] },
+          { text: 'Signature tracée à l\'écran le ' + jour + ' à ' + heure + ' · ' + pluriel(R.n, 'réserve'), fontSize: 6, italics: true, color: C.gris, margin: [0, 0, 0, 4] }
+        ] : [
           champ('Nom et qualité :'), champ('Société :'), champ('Date :'),
           { text: 'Signature précédée de la mention « Bon pour accord »', fontSize: 7, italics: true, color: C.gris },
           { text: '', margin: [0, 62, 0, 0] }

@@ -58,6 +58,13 @@
   .lien { color: var(--vert); cursor: pointer; text-decoration: underline dotted; }
   .modale { display: none; position: fixed; inset: 0; background: rgba(28,25,23,.45); z-index: 20; align-items: center; justify-content: center; padding: 20px; }
   .modale.ouverte { display: flex; }
+  .boite.signer { width: min(600px, 100%); overflow: auto; }
+  .boite.signer .champs { display: flex; gap: 10px; flex-wrap: wrap; } .boite.signer .champs label { flex: 1; min-width: 200px; }
+  .boite.signer input[type=text] { display: block; width: 100%; margin-top: 4px; font: 15px Lato, Arial, sans-serif; border: 1px solid var(--ligne); border-radius: 8px; padding: 10px; }
+  .boite.signer .lib { font-size: 12.5px; color: var(--gris); } .boite.signer .coche { font-size: 15px; display: flex; align-items: center; gap: 8px; color: var(--encre); font-weight: 700; } .boite.signer .coche input { width: 20px; height: 20px; }
+  #sg-zone { position: relative; border: 1.5px dashed var(--vert-fonce); border-radius: 10px; background: var(--blanc); height: 200px; }
+  #sg-zone canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #sg-zone span { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 12.5px; color: var(--gris); pointer-events: none; }
   .boite { background: var(--blanc); border-radius: 12px; width: min(1250px, 100%); max-height: 94vh; display: flex; flex-direction: column; padding: 20px 22px; gap: 12px; }
   .boite .tableau { max-height: none; flex: 1; border: 1px solid var(--ligne); }
   .filtre-col { display: block; width: 100%; margin-top: 5px; font: 400 12px Lato, Arial, sans-serif; color: var(--encre); border: 0; border-radius: 4px; padding: 4px 5px; background: var(--blanc); }
@@ -197,8 +204,8 @@
 
   <section id="vue-rapport" class="vue">
     <div class="barre">
-      <div><h2>Édition de rapport</h2><p class="aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p></div>
-      <div class="actions"><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-xls">Excel</button></div>
+      <div><h2>Édition de rapport</h2><p class="aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p></div>
+      <div class="actions"><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
     </div>
     <div class="filtres" id="r-filtres"></div>
     <div class="filtres">
@@ -259,6 +266,19 @@
   <p class="pied" id="pied"></p>
 </main>
 
+<div class="modale" id="sg-modale">
+  <div class="boite signer">
+    <div><h2 style="font-family:Poppins,Arial,sans-serif;color:var(--vert-fonce);font-size:19px;margin:0 0 4px">Signature client</h2><p class="aide" id="sg-sous" style="margin:0"></p></div>
+    <div class="champs">
+      <label class="lib">Nom et qualité<input type="text" id="sg-nom" maxlength="80" autocomplete="off" placeholder="ex. Marie Durand, chargée de projet"></label>
+      <label class="lib">Société<input type="text" id="sg-societe" maxlength="80" autocomplete="off"></label>
+    </div>
+    <label class="coche"><input type="checkbox" id="sg-accord"> Bon pour accord</label>
+    <div id="sg-zone"><canvas id="sg-toile"></canvas><span id="sg-invite">Signez ici, au doigt ou au stylet</span></div>
+    <div class="actions" style="justify-content:flex-end"><button class="btn" id="sg-effacer">Effacer</button><button class="btn" id="sg-annuler">Annuler</button><button class="btn plein" id="sg-ok">Valider et sortir le PDF signé</button></div>
+  </div>
+</div>
+
 <div class="modale" id="modale">
   <div class="boite">
     <div class="barre" style="margin:0">
@@ -307,9 +327,9 @@ import * as FB from './fb.js?v=7';
 import * as L from './logic.js?v=4';
 import * as OUT from './sortie.js?v=9';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=11';
+import * as RAP from './rapport.js?v=12';
 import * as PHOTOS from './photos.js?v=1';
-import * as DASH from './dashboard.js?v=5';
+import * as DASH from './dashboard.js?v=6';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -951,11 +971,12 @@ $('r-mod-ok').addEventListener('click', enregistrerModele);
 $('r-mod-nom').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); enregistrerModele(); } });
 dessinerModeles();
 
-async function sortirRapport(type) {
+async function sortirRapport(type, signe) {
   const F = filtreRapport(), rows = RAP.filtrer(RP.lignes, F);
   if (!rows.length) return toast('Aucune réserve ne correspond à ces filtres.', true);
   if (!RP.cols.size) return toast('Cochez au moins une colonne.', true);
   const R = RAP.rapport(rows, F, { titre: $('r-titre').value, sous: $('r-sous').value, garde: $('r-garde').checked, signature: $('r-signature').checked, groupe: RP.groupe, cols: [...RP.cols], source: S.meta ? S.meta.dernierImport : '' });
+  if (signe) { R.signature = true; R.signe = signe; }   // signature tracée à l'écran : le cadre est rempli
   const plans = $('r-plans').checked, photos = type === 'pdf' && $('r-photos').checked;
   let msgPlans = '';
   try {
@@ -986,6 +1007,65 @@ async function sortirRapport(type) {
 }
 $('r-pdf').addEventListener('click', () => sortirRapport('pdf'));
 $('r-xls').addEventListener('click', () => sortirRapport('xls'));
+
+/* Signature du client à l'écran : le tracé part dans le cadre « Signature client » du PDF. Rien n'est conservé dans l'appli. */
+const SG = { traits: [], encours: null };
+function dessinerSignature() {
+  const c = $('sg-toile'), r = c.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  c.width = Math.round(r.width * k); c.height = Math.round(r.height * k);
+  const x = c.getContext('2d');
+  x.lineWidth = 2.2 * k; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#1C1917';
+  SG.traits.forEach(t => {
+    if (t.length === 1) { x.beginPath(); x.arc(t[0][0] * c.width, t[0][1] * c.height, 1.3 * k, 0, 6.3); x.fill(); return; }
+    x.beginPath(); t.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0] * c.width, p[1] * c.height)); x.stroke();
+  });
+  $('sg-invite').style.display = SG.traits.length ? 'none' : '';
+}
+// Image de la signature, recadrée sur le tracé pour qu'elle remplisse le cadre du PDF
+function imageSignature() {
+  const r = $('sg-toile').getBoundingClientRect(), pts = SG.traits.flat();
+  const xs = pts.map(p => p[0] * r.width), ys = pts.map(p => p[1] * r.height), m = 8, k = 3;
+  const x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m, w = Math.max(...xs) - x0 + m, h = Math.max(...ys) - y0 + m;
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+  const x = c.getContext('2d');
+  x.lineWidth = 2.2 * k; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#1C1917';
+  SG.traits.forEach(t => {
+    const P = t.map(p => [(p[0] * r.width - x0) * k, (p[1] * r.height - y0) * k]);
+    if (P.length === 1) { x.beginPath(); x.arc(P[0][0], P[0][1], 1.3 * k, 0, 6.3); x.fill(); return; }
+    x.beginPath(); P.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1])); x.stroke();
+  });
+  return c.toDataURL('image/png');
+}
+const pointSignature = ev => { const r = $('sg-toile').getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
+$('sg-toile').addEventListener('pointerdown', ev => {
+  ev.preventDefault(); try { ev.target.setPointerCapture(ev.pointerId); } catch (e) {}
+  SG.encours = [pointSignature(ev)]; SG.traits.push(SG.encours); dessinerSignature();
+});
+$('sg-toile').addEventListener('pointermove', ev => { if (!SG.encours) return; ev.preventDefault(); SG.encours.push(pointSignature(ev)); dessinerSignature(); });
+['pointerup', 'pointercancel'].forEach(n => $('sg-toile').addEventListener(n, () => { SG.encours = null; }));
+window.addEventListener('resize', () => { if ($('sg-modale').classList.contains('ouverte')) dessinerSignature(); });
+const fermerSignature = () => { $('sg-modale').classList.remove('ouverte'); SG.traits = []; SG.encours = null; };
+$('r-signer').addEventListener('click', () => {
+  const rows = RAP.filtrer(RP.lignes, filtreRapport());
+  if (!rows.length) return toast('Aucune réserve ne correspond à ces filtres.', true);
+  if (!RP.cols.size) return toast('Cochez au moins une colonne.', true);
+  const titre = $('r-titre').value.trim() || 'Rapport des réserves', sous = $('r-sous').value.trim();
+  $('sg-sous').textContent = titre + (sous ? ' – ' + sous : '') + ' · ' + rows.length + ' réserve' + (rows.length > 1 ? 's' : '') + '. La signature est placée à la fin du PDF, qui est ensuite téléchargé ; elle n\'est pas conservée dans l\'appli.';
+  $('sg-nom').value = ''; $('sg-societe').value = ''; $('sg-accord').checked = false; SG.traits = [];
+  $('sg-modale').classList.add('ouverte'); dessinerSignature(); $('sg-nom').focus();
+});
+$('sg-effacer').addEventListener('click', () => { SG.traits = []; dessinerSignature(); });
+$('sg-annuler').addEventListener('click', fermerSignature);
+$('sg-ok').addEventListener('click', async () => {
+  const nom = $('sg-nom').value.trim(), societe = $('sg-societe').value.trim();
+  if (!nom) { $('sg-nom').focus(); return toast('Indiquez le nom et la qualité du signataire.', true); }
+  if (!$('sg-accord').checked) return toast('Cochez « Bon pour accord ».', true);
+  if (SG.traits.reduce((n, t) => n + t.length, 0) < 8) return toast('La signature est vide : signez dans le cadre.', true);
+  const signe = { nom, societe, date: new Date(), img: imageSignature() };
+  fermerSignature();
+  await sortirRapport('pdf', signe);
+});
 
 /* ---------- BPU ---------- */
 let BPU_EDIT = null; // copie en cours de modification
