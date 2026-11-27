@@ -119,7 +119,22 @@ const sansAn = t => cle(String(t || '').replace(new RegExp(AN.source, 'g'), ''))
 const estIso = d => /^\d{4}-\d\d-\d\d$/.test(d || '');
 const frIso = d => estIso(d) ? d.slice(8) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const decale = (d, n) => { const p = d.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); };
-export const JOURS_APRES = 15;   // sans événement BatiScript : réserves créées jusqu'à 15 jours après la fin du salon (démontage, état des lieux)
+/* Réglages de la passerelle, modifiables dans l'onglet Paramètres (DevisParam/config, champ « salon ») :
+ *  apres : sortie sans événement BatiScript → réserves créées jusqu'à N jours après la fin du salon (démontage, état des lieux)
+ *  avant : entrée → réserves créées jusqu'à N jours avant le 1er jour du salon (1 = la veille)
+ *  sortieHalls : sortie avec événement BatiScript → garder seulement les halls du salon
+ *  corr : correspondance des halls, une ligne « nom dans Consommations halls = zone ; zone… » (« Accueil* » = toutes les zones qui commencent par Accueil)
+ *  sousEntree, sousSortie : début du sous-titre du rapport */
+export const SALON_DEF = { apres: 15, avant: 1, sortieHalls: false, corr: ['Acceuil = Accueil*', 'PDL = Place des Lumières'],
+  sousEntree: 'État des lieux d\'entrée', sousSortie: 'État des lieux de sortie' };
+export function reglagesPasserelle(c) {
+  c = c || {};
+  const ent = (v, d, min) => { const n = Math.round(Number(v)); return v === '' || v === null || v === undefined || isNaN(n) || n < min || n > 365 ? d : n; };
+  const txt = (v, d) => typeof v === 'string' ? v.trim().slice(0, 80) : d;
+  return { apres: ent(c.apres, SALON_DEF.apres, 0), avant: ent(c.avant, SALON_DEF.avant, 0), sortieHalls: c.sortieHalls === true,
+    corr: (Array.isArray(c.corr) ? c.corr : SALON_DEF.corr).map(l => String(l).trim()).filter(l => l.indexOf('=') > 0).slice(0, 200),
+    sousEntree: txt(c.sousEntree, SALON_DEF.sousEntree), sousSortie: txt(c.sousSortie, SALON_DEF.sousSortie) };
+}
 export const anSalon = s => (estIso(s.debut) ? s.debut.slice(0, 4) : '') || (AN.exec(s.salon || '') || [])[1] || '';
 export const nomSalon = s => { const n = String(s.salon || '').trim(), a = anSalon(s); return n + (a && !AN.test(n) ? ' ' + a : ''); };
 export const periodeSalon = s => estIso(s.debut) && estIso(s.fin) ? (s.debut === s.fin ? 'le ' + frIso(s.debut) : 'du ' + frIso(s.debut) + ' au ' + frIso(s.fin)) : '';
@@ -135,15 +150,16 @@ export function evDuSalon(s, evs) {
   return evs.find(e => sansAn(e) === c && (AN.exec(e) || [])[1] === an) || evs.find(e => sansAn(e) === c && !AN.test(e)) || '';
 }
 
-// Halls du salon parmi les halls / zones des réserves : « Hall 6.2A » → Hall 6.2, « Acceuil » → zones Accueil…, « PDL » → Place des Lumières
-export function hallsDuSalon(s, zones) {
-  const out = new Set(), ignores = [];
+// Halls du salon parmi les halls / zones des réserves : « Hall 6.2A » → Hall 6.2 ; les autres noms passent par la correspondance (« Acceuil = Accueil* »)
+export function hallsDuSalon(s, zones, corr) {
+  const out = new Set(), ignores = [], table = {};
+  (corr || SALON_DEF.corr).forEach(l => { const i = String(l).indexOf('='); if (i > 0) table[cle(l.slice(0, i))] = l.slice(i + 1).split(';').map(x => x.trim()).filter(Boolean); });
   String(s.halls || '').split(/\s*,\s*/).filter(Boolean).forEach(n => {
-    const c = cle(n);
     let z;
-    if (/^(accueil|acceuil)/.test(c)) z = zones.filter(o => cle(o).indexOf('accueil') === 0);
-    else if (c === 'pdl' || c === 'placedeslumieres') z = zones.filter(o => cle(o) === 'placedeslumieres');
-    else { const g = OUT.groupeHall(n); z = zones.filter(o => o === g); }
+    if (table[cle(n)]) {
+      // ligne de correspondance : elle remplace la règle habituelle pour ce hall
+      z = zones.filter(o => table[cle(n)].some(m => /\*\s*$/.test(m) ? cle(o).indexOf(cle(m)) === 0 : cle(o) === cle(m)));
+    } else { const g = OUT.groupeHall(n); z = zones.filter(o => o === g); }
     if (z.length) z.forEach(o => out.add(o)); else ignores.push(n);
   });
   return { halls: [...out].sort(OUT.cmpHall), ignores };
@@ -151,22 +167,23 @@ export function hallsDuSalon(s, zones) {
 
 /* Réglages du rapport pour un salon. mode :
  *  'sortie' : les réserves du salon. Événement BatiScript trouvé → toutes ses réserves (tous halls et zones) ;
- *             sinon les halls du salon, réserves créées du 1er jour du salon à 15 jours après sa fin.
- *  'entree' : l'existant avant le salon → halls du salon, tous événements, réserves créées jusqu'à la veille du 1er jour.
+ *             sinon les halls du salon, réserves créées du 1er jour du salon à N jours après sa fin (réglage « apres »).
+ *  'entree' : l'existant avant le salon → halls du salon, tous événements, réserves créées jusqu'à N jours avant le 1er jour (réglage « avant »).
  * Retour : { ok, err, ev, halls, du, au (2026-11-17 ou ''), titre, sous, ignores, parEv } */
-export function reglagesSalon(s, mode, lignes) {
+export function reglagesSalon(s, mode, lignes, reglages) {
+  const P = reglagesPasserelle(reglages);
   const evs = options(lignes, 'ev').map(o => o[0]), zones = options(lignes, 'hall').map(o => o[0]);
-  const ev = evDuSalon(s, evs), H = hallsDuSalon(s, zones), per = periodeSalon(s);
+  const ev = evDuSalon(s, evs), H = hallsDuSalon(s, zones, P.corr), per = periodeSalon(s);
   const R = { ok: true, err: '', ev: '', halls: [], du: '', au: '', ignores: [], parEv: false, titre: nomSalon(s),
-    sous: (mode === 'entree' ? 'État des lieux d\'entrée' : 'État des lieux de sortie') + (per ? ' · salon ' + per : '') };
+    sous: [mode === 'entree' ? P.sousEntree : P.sousSortie, per ? 'salon ' + per : ''].filter(Boolean).join(' · ') };
   const sansHalls = () => !String(s.halls || '').trim() ? 'Les halls de ce salon ne sont pas renseignés dans Consommations halls.'
     : !H.halls.length ? 'Aucune réserve dans les halls de ce salon (' + s.halls + ').' : '';
-  if (mode === 'sortie' && ev) { R.ev = ev; R.parEv = true; R.titre = ev; return R; }
+  if (mode === 'sortie' && ev) { R.ev = ev; R.parEv = true; R.titre = ev; if (P.sortieHalls && H.halls.length) { R.halls = H.halls; R.ignores = H.ignores; } return R; }
   if (!estIso(s.debut)) return Object.assign(R, { ok: false, err: 'La date de début de ce salon n\'est pas renseignée dans Consommations halls.' });
   const e = sansHalls();
   if (e) return Object.assign(R, { ok: false, err: (mode === 'sortie' ? 'Événement « ' + R.titre + ' » introuvable dans BatiScript. ' : '') + e });
   R.halls = H.halls; R.ignores = H.ignores;
-  if (mode === 'entree') R.au = decale(s.debut, -1); else { R.du = s.debut; R.au = decale(estIso(s.fin) ? s.fin : s.debut, JOURS_APRES); }
+  if (mode === 'entree') R.au = decale(s.debut, -P.avant); else { R.du = s.debut; R.au = decale(estIso(s.fin) ? s.fin : s.debut, P.apres); }
   return R;
 }
 
