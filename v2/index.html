@@ -120,6 +120,7 @@
   tr.groupe td { background: #E6F6F2; color: var(--vert-fonce); font-weight: 700; }
   #r-tete th, #r-corps td.fixe { white-space: nowrap; }
   #vue-rapport .tableau { max-height: calc(100vh - 150px); } #vue-rapport td { overflow-wrap: break-word; } #r-corps td.nc { color: var(--alerte); font-weight: 700; }
+  #r-corps a.bs { margin-left: 5px; text-decoration: none; font-weight: 700; color: #00AB89; } #r-corps a.bs:hover { color: #004C46; }
   .synthese { background: var(--blanc); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   /* Dashboard */
   .d-carte { background: var(--blanc); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.06); min-width: 0; }
@@ -335,7 +336,9 @@ const CONFIG = {
   // Script Google de l'appli devis (relais BatiScript : fonction apiReservesFirebase)
   relais: 'https://script.google.com/macros/s/AKfycbwvBy70FEari6Hd1InA4Agxcdx2JhDCQejMCgnvkhTHD-EQxnBu3T7D40UuDFxiUV7vOw/exec',
   // Fonction Firebase « relais-batiscript » (remplace le script Google ; dossier functions/relais-batiscript du dépôt)
-  relaisFb: 'https://europe-west9-equipe-batiment.cloudfunctions.net/relais-batiscript'
+  relaisFb: 'https://europe-west9-equipe-batiment.cloudfunctions.net/relais-batiscript',
+  // BatiScript web, chantier « EDL eurexpo » : adresse de base des plans (lien à côté du n° de réserve, onglet Édition de rapport)
+  batiscript: 'https://app.batiscript.com/site/Chantier_bqT-luTaSKmDstLI7qF1uw/defect-modules/ReserveModule_OPR'
 };
 /* ========================== */
 
@@ -853,6 +856,7 @@ function dessinerRapport() {
   }).join('');
   $('r-filtres').querySelectorAll('details').forEach(det => { etiquette(det, det.dataset.dim); chercherDans(det); });
   majRapport();
+  chargerLiensBs();
   DASH.dessiner(RP.lignes);
 }
 function chercherDans(det) {
@@ -860,6 +864,20 @@ function chercherDans(det) {
   det.querySelectorAll('label').forEach(l => { l.style.display = !f || L.norm(l.textContent).indexOf(f) >= 0 ? '' : 'none'; });
 }
 const MAX_ECRAN = 1500;
+/* Lien BatiScript à côté du n° de réserve : BatiScript n'a pas d'adresse par réserve, le lien ouvre donc le plan où elle est placée
+ * (rien pour une réserve hors plan). Les plans des réserves sont lus par la fonction relais, au plus une fois toutes les 5 minutes. */
+const BS = { pos: null, quand: 0, encours: false };
+function chargerLiensBs() {
+  if (BS.encours || Date.now() - BS.quand < 300000 || !S.reserves || !S.reserves.length) return;
+  BS.encours = true;
+  appelRelais({ positions: true }).then(r => r.json()).then(d => {
+    if (d && d.ok && d.res) { BS.pos = d.res.pos || {}; BS.quand = Date.now(); majRapport(); }
+  }).catch(() => {}).finally(() => { BS.encours = false; });
+}
+function lienBs(num) {
+  const p = BS.pos && BS.pos[String(num)];
+  return p && /^[\w-]+$/.test(p[0]) ? '<a class="bs" target="_blank" rel="noopener" href="' + CONFIG.batiscript + '/item/' + p[0] + '/defects-viewer" title="Ouvrir le plan de la réserve n° ' + esc(String(num)) + ' dans BatiScript">↗</a>' : '';
+}
 function majRapport() {
   const rows = RAP.filtrer(RP.lignes, filtreRapport());
   const R = RAP.rapport(rows, filtreRapport(), { titre: $('r-titre').value, groupe: RP.groupe, cols: [...RP.cols] });
@@ -886,7 +904,7 @@ function majRapport() {
     if (R.groupeLib) h.push('<tr class="groupe"><td colspan="' + nb + '">' + esc(G.nom || '—') + ' · ' + G.n + ' réserve' + (G.n > 1 ? 's' : '') + (R.avecMt ? ' · ' + L.euros(G.ht) + ' HT' : '') + '</td></tr>');
     for (const l of G.lignes) {
       if (n++ >= MAX_ECRAN) break;
-      h.push('<tr>' + R.cols.map(c => '<td class="' + (c.al === 'right' ? 'num fixe' : c.al === 'center' ? 'fixe' : c.k === 'des' && !l.connu ? 'nc' : '') + '"' + (c.al === 'center' ? ' style="text-align:center"' : '') + '>' + esc(RAP.texte(l, c)) + '</td>').join('') + '</tr>');
+      h.push('<tr>' + R.cols.map(c => '<td class="' + (c.al === 'right' ? 'num fixe' : c.al === 'center' ? 'fixe' : c.k === 'des' && !l.connu ? 'nc' : '') + '"' + (c.al === 'center' ? ' style="text-align:center"' : '') + '>' + esc(RAP.texte(l, c)) + (c.k === 'num' ? lienBs(l.num) : '') + '</td>').join('') + '</tr>');
     }
   }
   $('r-corps').innerHTML = h.join('');
