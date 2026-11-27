@@ -129,8 +129,9 @@ const isoN = n => new Date(n * 864e5).toISOString().slice(0, 10);
  *  etatsEntree : entrée → états gardés (les réserves encore ouvertes) ; liste vide = tous les états
  *  corrEbms : entrée → correspondances en plus de la règle des halls, une ligne « espace EBMS ou hall = zone ; zone… »
  *             (« Accueil Sanitaires* » = toutes les zones qui commencent ainsi)
+ *  exclusEbms : mots qui écartent une réservation de la liste des salons (« Stockage » : « STOCKAGE SABLE - EQUITA 10/2026 »)
  *  sousEntree, sousSortie : début du sous-titre du rapport */
-export const SALON_DEF = { avant: 1, etatsEntree: ['À corriger', 'En attente'],
+export const SALON_DEF = { avant: 1, etatsEntree: ['À corriger', 'En attente'], exclusEbms: ['Stockage'],
   corrEbms: ['Accueil Principal = Accueil Entrée principale ; Accueil Sanitaires*', 'Accueil Confluence = Confluence Accueil R+1',
     'Hall 2.1 = Sanitaires 213', 'Hall 3.1 = Sanitaires 213', 'Hall 5.1 = Sanitaires 516', 'Hall 6.1 = Sanitaires 516'],
   sousEntree: 'État des lieux d\'entrée', sousSortie: 'État des lieux de sortie' };
@@ -141,6 +142,7 @@ export function reglagesPasserelle(c) {
   return { avant: ent(c.avant, SALON_DEF.avant, 0),
     etatsEntree: (Array.isArray(c.etatsEntree) ? c.etatsEntree : SALON_DEF.etatsEntree).map(l => String(l).trim().slice(0, 40)).filter(Boolean).slice(0, 20),
     corrEbms: (Array.isArray(c.corrEbms) ? c.corrEbms : SALON_DEF.corrEbms).map(l => String(l).trim()).filter(l => l.indexOf('=') > 0).slice(0, 200),
+    exclusEbms: (Array.isArray(c.exclusEbms) ? c.exclusEbms : SALON_DEF.exclusEbms).map(l => String(l).trim().slice(0, 60)).filter(Boolean).slice(0, 50),
     sousEntree: txt(c.sousEntree, SALON_DEF.sousEntree), sousSortie: txt(c.sousSortie, SALON_DEF.sousSortie) };
 }
 export const anSalon = s => (estIso(s.debut) ? s.debut.slice(0, 4) : '') || (AN.exec(s.salon || '') || [])[1] || '';
@@ -154,8 +156,10 @@ export const nomEspace = n => String(n || '').trim().replace(/^H\. ?0?(?=\d)/, '
  * esp [[groupe, espace]], titres, T [[esp, jour, nbJours, titre…]], P [[esp, jour, nbJours, phase…]]).
  * Comme dans l'appli Équipe, sur les jours communs à deux imports le plus récent l'emporte. Un salon à cheval sur deux
  * trimestres est recollé par son titre. Seules les réservations qui ont une phase d'exploitation (code E) sont gardées :
- * les travaux, options et blocages sans exploitation ne sont pas des salons. */
-export function salonsEbms(docs) {
+ * les travaux, options et blocages sans exploitation ne sont pas des salons. exclus : mots (réglage exclusEbms) qui écartent
+ * une réservation dès que son titre en contient un, sans tenir compte des accents ni des majuscules. */
+export function salonsEbms(docs, exclus) {
+  const hors = (exclus || SALON_DEF.exclusEbms).map(m => L.norm(m)).filter(Boolean);
   const per = [];
   (docs || []).forEach(x => {
     try { const o = JSON.parse(x.data); if (o && estIso(o.debut) && estIso(o.fin) && Array.isArray(o.T) && Array.isArray(o.esp) && Array.isArray(o.titres)) per.push(Object.assign(o, { majLe: String(x.majLe || '') })); } catch (e) {}
@@ -184,7 +188,7 @@ export function salonsEbms(docs) {
       });
     });
   });
-  return [...evs.values()].filter(ev => isFinite(ev.d)).map(ev => {
+  return [...evs.values()].filter(ev => isFinite(ev.d) && !hors.some(m => L.norm(ev.salon).indexOf(m) >= 0)).map(ev => {
     const esp = [...ev.esp];
     return { id: 'ebms:' + ev.salon, salon: ev.salon, debut: isoN(ev.d), fin: isoN(ev.f), esp, halls: lisibles(esp).join(', ') };
   });

@@ -274,6 +274,7 @@
     <p class="aide" style="margin:0 0 10px">Ce que règle le bouton « Salon » quand on choisit un salon. Ces réglages valent pour toute l'équipe. Les salons, leurs espaces et leurs dates d'exploitation viennent du Planning EBMS de l'appli Équipe (Planning global › Planning EBMS) : pour les mettre à jour, réimportez l'export EBMS là-bas. L'état des lieux de sortie prend toutes les réserves de l'événement BatiScript du salon, sans rien lire du planning : seul son sous-titre se règle ici.</p>
     <div class="champ"><label for="p-sal-avant">État des lieux d'entrée : réserves créées jusqu'à combien de jours avant le 1er jour d'exploitation du salon (1 = la veille, 0 = le 1er jour compris)</label><input id="p-sal-avant" type="number" step="1" min="0" max="365"></div>
     <div class="champ"><label for="p-sal-etats">État des lieux d'entrée : états des réserves gardés, un par ligne (sans aucune ligne : tous les états, réserves levées et abandonnées comprises)</label><textarea id="p-sal-etats" rows="3"></textarea></div>
+    <div class="champ"><label for="p-sal-exclus">Réservations EBMS à ne pas proposer dans la liste des salons : un mot par ligne ; une réservation est écartée dès que son titre le contient (« Stockage » écarte « STOCKAGE SABLE - EQUITA 10/2026 »)</label><textarea id="p-sal-exclus" rows="3"></textarea></div>
     <div class="champ"><label for="p-sal-sous-e">Sous-titre du rapport d'entrée</label><input id="p-sal-sous-e" type="text" maxlength="80"></div>
     <div class="champ"><label for="p-sal-sous-s">Sous-titre du rapport de sortie</label><input id="p-sal-sous-s" type="text" maxlength="80"></div>
     <div class="champ"><label for="p-sal-corr">Correspondances en plus, une par ligne : <b>espace EBMS ou hall = zone des réserves</b> ; plusieurs zones séparées par « ; », et « Accueil Sanitaires* » pour toutes les zones qui commencent ainsi. Sans ligne, les halls vont tout seuls sur leur zone (« H. 2.1.A » → « Hall 2.1 A ») et leurs sanitaires sont ajoutés d'office dès que la zone porte le nom du hall (« Sanitaires Hall 3.2 latéral »). Les lignes servent au reste : un accueil, ou des sanitaires dont le nom ne donne pas le hall. Exemples : Accueil Confluence = Confluence Accueil R+1 · Hall 5.1 = Sanitaires 516</label><textarea id="p-sal-corr" rows="6"></textarea></div>
@@ -346,9 +347,9 @@ import * as FB from './fb.js?v=9';
 import * as L from './logic.js?v=4';
 import * as OUT from './sortie.js?v=9';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=17';
+import * as RAP from './rapport.js?v=18';
 import * as PHOTOS from './photos.js?v=1';
-import * as DASH from './dashboard.js?v=9';
+import * as DASH from './dashboard.js?v=10';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -986,7 +987,7 @@ $('r-salons').addEventListener('toggle', () => {
   if (!$('r-salons').open) return;
   dessinerSalons(); dessinerPlus();
   if (SAL.liste || SAL.charge) return;
-  SAL.charge = FB.salonsEbms().then(l => { SAL.liste = RAP.trierSalons(RAP.salonsEbms(l)); dessinerSalons(); })
+  SAL.charge = FB.salonsEbms().then(l => { SAL.liste = RAP.trierSalons(RAP.salonsEbms(l, passerelle().exclusEbms)); dessinerSalons(); })
     .catch(e => { SAL.charge = null; $('r-sal-liste').innerHTML = '<p class="aide" style="margin:4px;color:var(--alerte)">Salons illisibles : ' + esc(e && e.message ? e.message : String(e)) + '</p>'; });
 });
 $('r-sal-txt').addEventListener('input', dessinerSalons);
@@ -1277,9 +1278,9 @@ const passerelle = () => RAP.reglagesPasserelle(S.config && S.config.salon);
 function remplirParam() {
   const P = param(); $('p-tva').value = Math.round(P.tva * 1000) / 10; $('p-coef').value = P.coef; $('p-exclus').value = (P.exclus || []).join('\n');
   const G = passerelle(); $('p-sal-avant').value = G.avant;
-  $('p-sal-sous-e').value = G.sousEntree; $('p-sal-sous-s').value = G.sousSortie; $('p-sal-corr').value = G.corrEbms.join('\n'); $('p-sal-etats').value = G.etatsEntree.join('\n');
+  $('p-sal-sous-e').value = G.sousEntree; $('p-sal-sous-s').value = G.sousSortie; $('p-sal-corr').value = G.corrEbms.join('\n'); $('p-sal-etats').value = G.etatsEntree.join('\n'); $('p-sal-exclus').value = G.exclusEbms.join('\n');
 }
-['p-tva', 'p-coef', 'p-exclus', 'p-sal-avant', 'p-sal-etats', 'p-sal-sous-e', 'p-sal-sous-s', 'p-sal-corr'].forEach(id => $(id).addEventListener('input', () => { PARAM_EDIT = true; }));
+['p-tva', 'p-coef', 'p-exclus', 'p-sal-avant', 'p-sal-etats', 'p-sal-exclus', 'p-sal-sous-e', 'p-sal-sous-s', 'p-sal-corr'].forEach(id => $(id).addEventListener('input', () => { PARAM_EDIT = true; }));
 $('sauver-param').addEventListener('click', async () => {
   const tva = Number($('p-tva').value) / 100, coef = Number($('p-coef').value);
   if (!(tva >= 0 && tva < 1)) return toast('Taux de TVA invalide.', true);
@@ -1291,9 +1292,9 @@ $('sauver-param').addEventListener('click', async () => {
   const jours = id => { const n = Number($(id).value); return $(id).value !== '' && Number.isInteger(n) && n >= 0 && n <= 365 ? n : null; };
   const avant = jours('p-sal-avant');
   if (avant === null) return toast('Bouton « Salon » : le nombre de jours doit être entre 0 et 365.', true);
-  const salon = { avant, etatsEntree: $('p-sal-etats').value.split('\n').map(s => s.trim()).filter(Boolean), corrEbms: lignesCorr, sousEntree: $('p-sal-sous-e').value.trim(), sousSortie: $('p-sal-sous-s').value.trim() };
+  const salon = { avant, etatsEntree: $('p-sal-etats').value.split('\n').map(s => s.trim()).filter(Boolean), corrEbms: lignesCorr, exclusEbms: $('p-sal-exclus').value.split('\n').map(s => s.trim()).filter(Boolean), sousEntree: $('p-sal-sous-e').value.trim(), sousSortie: $('p-sal-sous-s').value.trim() };
   const ok = await tache('Enregistrement…', () => FB.majParam('config', { tva, coef, exclus, salon }).then(() => true));
-  if (ok) { PARAM_EDIT = false; toast('Paramètres enregistrés.'); }
+  if (ok) { PARAM_EDIT = false; SAL.liste = null; SAL.charge = null; toast('Paramètres enregistrés.'); }
 });
 
 /* ---------- Navigation et boutons ---------- */
