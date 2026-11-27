@@ -27,6 +27,8 @@
   .barre { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
   .barre h2 { font-family: Poppins, Arial, sans-serif; color: var(--vert-fonce); font-size: 19px; margin: 0 0 4px; }
   .aide { font-size: 12.5px; color: var(--gris); margin: 0; max-width: 760px; }
+  .aide.repli { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+  .aide-bascule { background: none; border: 0; padding: 0; margin: 2px 0 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--vert-fonce); cursor: pointer; text-decoration: underline; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .btn { font: 700 13.5px Poppins, Arial, sans-serif; border: 1.5px solid var(--vert-fonce); background: var(--blanc); color: var(--vert-fonce); border-radius: 8px; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
   .btn:hover { background: #E6F6F2; } .btn.plein { background: var(--vert); border-color: var(--vert); color: var(--blanc); }
@@ -212,7 +214,7 @@
 
   <section id="vue-rapport" class="vue">
     <div class="barre">
-      <div><h2>Édition de rapport</h2><p class="aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon de l'appli Consommations halls et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des halls ni des dates de Consommations halls) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise (« Espaces en plus » ajoute aux halls loués les autres espaces utilisés : sanitaires, accueils, extérieurs…). « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p></div>
+      <div><h2>Édition de rapport</h2><p class="aide repli" id="r-aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon de l'appli Consommations halls et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des halls ni des dates de Consommations halls) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise (« Espaces en plus » ajoute aux halls loués les autres espaces utilisés : sanitaires, accueils, extérieurs…). « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p><button type="button" class="aide-bascule" id="r-aide-btn" aria-expanded="false">Lire la suite ▾</button></div>
       <div class="actions"><details class="multi" id="r-salons" title="Facultatif : régler le rapport d'après un salon de l'appli Consommations halls (halls loués, dates)"><summary>Salon <b></b></summary><div class="liste"><div class="mode"><label title="Les réserves du salon : toutes celles de son événement BatiScript, sans tenir compte des halls ni des dates de Consommations halls"><input type="radio" name="r-sal-mode" value="sortie" checked><span>État des lieux de sortie</span></label><label title="L'existant avant le salon : toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise, créées avant son 1er jour, tous événements confondus (réglable dans Paramètres)"><input type="radio" name="r-sal-mode" value="entree"><span>État des lieux d'entrée</span></label></div><div class="plus"><span class="lien" id="r-sal-plus-btn" title="Pour l'état des lieux d'entrée. Consommations halls ne donne que les halls loués : cochez ici les autres espaces utilisés par le salon (sanitaires, accueils, extérieurs…). Ils s'ajoutent aux halls du salon choisi.">Espaces en plus</span><div id="r-sal-plus" hidden></div></div><div class="outils"><input id="r-sal-txt" placeholder="chercher un salon…"><span class="lien" id="r-sal-rien">retirer</span></div><div id="r-sal-liste"></div></div></details><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
     </div>
     <div class="filtres" id="r-filtres"></div>
@@ -1353,6 +1355,21 @@ FB.onAuth(a => {
     dessiner();
   }, msg => toast(msg, true));
 });
+
+/* ---------- Texte d'aide de l'édition de rapport : réduit par défaut, choix mémorisé par navigateur ---------- */
+(function () {
+  const p = document.getElementById('r-aide'), b = document.getElementById('r-aide-btn');
+  if (!p || !b) return;
+  let ouvert = false;
+  try { ouvert = localStorage.getItem('devis-aide-rapport') === '1'; } catch (e) {}
+  const maj = () => {
+    p.classList.toggle('repli', !ouvert);
+    b.textContent = ouvert ? 'Réduire ▴' : 'Lire la suite ▾';
+    b.setAttribute('aria-expanded', ouvert ? 'true' : 'false');
+  };
+  b.onclick = () => { ouvert = !ouvert; try { localStorage.setItem('devis-aide-rapport', ouvert ? '1' : '0'); } catch (e) {} maj(); };
+  maj();
+})();
 </script>
 </body>
 </html>
