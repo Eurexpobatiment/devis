@@ -997,7 +997,8 @@ function appliquerModele(m) {
   if (RAP.GROUPES.some(x => x[0] === m.groupe)) { RP.groupe = m.groupe; $('r-groupe').value = m.groupe; }
   const cols = (m.cols || []).filter(k => RAP.COLS.some(c => c.k === k));
   if (cols.length) { RP.cols = new Set(cols); $('r-cols').querySelectorAll('input').forEach(c => { c.checked = RP.cols.has(c.value); }); }
-  $('r-titre').value = m.titre || ''; $('r-sous').value = m.sous || '';
+  // modèle sans nom de rapport : le nom posé par le salon choisi reste
+  $('r-titre').value = m.titre || (SAL.id ? SAL.titre : ''); $('r-sous').value = m.sous || '';
   $('r-garde').checked = m.garde !== false; $('r-signature').checked = m.signature !== false; $('r-plans').checked = !!m.plans; $('r-photos').checked = !!m.photos;
   garderRapport(); dessinerRapport();
   // filtres du modèle absents de la synchronisation en cours (dessinerRapport les a retirés)
