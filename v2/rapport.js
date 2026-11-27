@@ -122,16 +122,18 @@ const decale = (d, n) => { const p = d.split('-'); return new Date(Date.UTC(+p[0
 /* Réglages de la passerelle, modifiables dans l'onglet Paramètres (DevisParam/config, champ « salon ») :
  *  apres : sortie sans événement BatiScript → réserves créées jusqu'à N jours après la fin du salon (démontage, état des lieux)
  *  avant : entrée → réserves créées jusqu'à N jours avant le 1er jour du salon (1 = la veille)
+ *  etatsEntree : entrée → états gardés (les réserves encore ouvertes) ; liste vide = tous les états
  *  sortieHalls : sortie avec événement BatiScript → garder seulement les halls du salon
  *  corr : correspondance des halls, une ligne « nom dans Consommations halls = zone ; zone… » (« Accueil* » = toutes les zones qui commencent par Accueil)
  *  sousEntree, sousSortie : début du sous-titre du rapport */
-export const SALON_DEF = { apres: 15, avant: 1, sortieHalls: false, corr: ['Acceuil = Accueil*', 'PDL = Place des Lumières'],
+export const SALON_DEF = { apres: 15, avant: 1, etatsEntree: ['À corriger', 'En attente'], sortieHalls: false, corr: ['Acceuil = Accueil*', 'PDL = Place des Lumières'],
   sousEntree: 'État des lieux d\'entrée', sousSortie: 'État des lieux de sortie' };
 export function reglagesPasserelle(c) {
   c = c || {};
   const ent = (v, d, min) => { const n = Math.round(Number(v)); return v === '' || v === null || v === undefined || isNaN(n) || n < min || n > 365 ? d : n; };
   const txt = (v, d) => typeof v === 'string' ? v.trim().slice(0, 80) : d;
   return { apres: ent(c.apres, SALON_DEF.apres, 0), avant: ent(c.avant, SALON_DEF.avant, 0), sortieHalls: c.sortieHalls === true,
+    etatsEntree: (Array.isArray(c.etatsEntree) ? c.etatsEntree : SALON_DEF.etatsEntree).map(l => String(l).trim().slice(0, 40)).filter(Boolean).slice(0, 20),
     corr: (Array.isArray(c.corr) ? c.corr : SALON_DEF.corr).map(l => String(l).trim()).filter(l => l.indexOf('=') > 0).slice(0, 200),
     sousEntree: txt(c.sousEntree, SALON_DEF.sousEntree), sousSortie: txt(c.sousSortie, SALON_DEF.sousSortie) };
 }
@@ -168,13 +170,14 @@ export function hallsDuSalon(s, zones, corr) {
 /* Réglages du rapport pour un salon. mode :
  *  'sortie' : les réserves du salon. Événement BatiScript trouvé → toutes ses réserves (tous halls et zones) ;
  *             sinon les halls du salon, réserves créées du 1er jour du salon à N jours après sa fin (réglage « apres »).
- *  'entree' : l'existant avant le salon → halls du salon, tous événements, réserves créées jusqu'à N jours avant le 1er jour (réglage « avant »).
- * Retour : { ok, err, ev, halls, du, au (2026-11-17 ou ''), titre, sous, ignores, parEv } */
+ *  'entree' : l'existant avant le salon → halls du salon, tous événements, réserves encore ouvertes (réglage « etatsEntree » :
+ *             à corriger, en attente) créées jusqu'à N jours avant le 1er jour (réglage « avant »).
+ * Retour : { ok, err, ev, halls, etats, du, au (2026-11-17 ou ''), titre, sous, ignores, parEv } */
 export function reglagesSalon(s, mode, lignes, reglages) {
   const P = reglagesPasserelle(reglages);
   const evs = options(lignes, 'ev').map(o => o[0]), zones = options(lignes, 'hall').map(o => o[0]);
   const ev = evDuSalon(s, evs), H = hallsDuSalon(s, zones, P.corr), per = periodeSalon(s);
-  const R = { ok: true, err: '', ev: '', halls: [], du: '', au: '', ignores: [], parEv: false, titre: nomSalon(s),
+  const R = { ok: true, err: '', ev: '', halls: [], etats: [], du: '', au: '', ignores: [], parEv: false, titre: nomSalon(s),
     sous: [mode === 'entree' ? P.sousEntree : P.sousSortie, per ? 'salon ' + per : ''].filter(Boolean).join(' · ') };
   const sansHalls = () => !String(s.halls || '').trim() ? 'Les halls de ce salon ne sont pas renseignés dans Consommations halls.'
     : !H.halls.length ? 'Aucune réserve dans les halls de ce salon (' + s.halls + ').' : '';
@@ -183,7 +186,12 @@ export function reglagesSalon(s, mode, lignes, reglages) {
   const e = sansHalls();
   if (e) return Object.assign(R, { ok: false, err: (mode === 'sortie' ? 'Événement « ' + R.titre + ' » introuvable dans BatiScript. ' : '') + e });
   R.halls = H.halls; R.ignores = H.ignores;
-  if (mode === 'entree') R.au = decale(s.debut, -P.avant); else { R.du = s.debut; R.au = decale(estIso(s.fin) ? s.fin : s.debut, P.apres); }
+  if (mode === 'entree') {
+    R.au = decale(s.debut, -P.avant);
+    // états gardés, tels qu'ils sont écrits dans les réserves (« a corriger » → « À corriger ») ; un état réglé mais absent des réserves ne filtre rien de plus
+    const voulus = P.etatsEntree.map(e => L.norm(e));
+    if (voulus.length) { R.etats = options(lignes, 'etat').map(o => o[0]).filter(e => voulus.indexOf(L.norm(e)) >= 0); if (!R.etats.length) R.etats = P.etatsEntree.slice(); }
+  } else { R.du = s.debut; R.au = decale(estIso(s.fin) ? s.fin : s.debut, P.apres); }
   return R;
 }
 
