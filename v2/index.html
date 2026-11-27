@@ -115,7 +115,9 @@
   #r-salons .mod { display: flex; gap: 6px; align-items: center; padding: 5px 4px; border-radius: 5px; font-size: 13px; cursor: pointer; }
   #r-salons .mod:hover { background: var(--fond); } #r-salons .mod span { flex: 1; overflow-wrap: anywhere; } #r-salons .mod i { font-style: normal; color: var(--gris); font-size: 11.5px; white-space: nowrap; }
   #r-salons .mod.choisi { background: var(--jaune); } #r-salons .mod em { font-style: normal; font-size: 11px; color: var(--vert-fonce); border: 1px solid var(--vert-fonce); border-radius: 10px; padding: 0 6px; white-space: nowrap; }
-  #r-modeles .mod button { border: 0; background: none; color: var(--alerte); cursor: pointer; font-size: 15px; padding: 0 4px; }
+  #r-salons .retires { font-size: 12px; margin: 6px 4px 2px; } #r-salons .mod.retire span { color: var(--gris); } #r-salons .mod.retire { cursor: default; }
+  #r-salons .mod button[data-remettre] { color: var(--vert); font-size: 12px; text-decoration: underline dotted; }
+  #r-modeles .mod button, #r-salons .mod button { border: 0; background: none; color: var(--alerte); cursor: pointer; font-size: 15px; padding: 0 4px; }
   #r-modeles .nouveau { border-top: 1px solid var(--ligne); margin-top: 6px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
   #r-modeles .nouveau div { display: flex; gap: 6px; } #r-modeles .nouveau input[type=text] { flex: 1; min-width: 0; font: 13px Lato, Arial, sans-serif; border: 1px solid var(--ligne); border-radius: 6px; padding: 6px 8px; }
   #r-modeles .nouveau label { padding: 0; font-size: 12px; color: var(--gris); } #r-modeles .nouveau .btn { padding: 6px 12px; font-size: 12.5px; }
@@ -214,7 +216,7 @@
 
   <section id="vue-rapport" class="vue">
     <div class="barre">
-      <div><h2>Édition de rapport</h2><p class="aide repli" id="r-aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon du Planning EBMS de l'appli Équipe (espaces réservés, dates d'exploitation) et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des espaces ni des dates du planning) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve, créées avant son 1er jour d'exploitation ; les sanitaires des halls utilisés sont ajoutés d'office (« Espaces en plus » ajoute d'autres zones : extérieurs, salles de réunions…). « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p><button type="button" class="aide-bascule" id="r-aide-btn" aria-expanded="false">Lire la suite ▾</button></div>
+      <div><h2>Édition de rapport</h2><p class="aide repli" id="r-aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon du Planning EBMS de l'appli Équipe (espaces réservés, dates d'exploitation) et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des espaces ni des dates du planning) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve, créées avant son 1er jour d'exploitation ; les sanitaires des halls utilisés sont ajoutés d'office (« Espaces en plus » ajoute d'autres zones : extérieurs, salles de réunions…). La croix au bout d'un salon le retire de la liste pour toute l'équipe ; « Salons retirés », en bas de la liste, permet de le remettre. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p><button type="button" class="aide-bascule" id="r-aide-btn" aria-expanded="false">Lire la suite ▾</button></div>
       <div class="actions"><details class="multi" id="r-salons" title="Facultatif : régler le rapport d'après un salon du Planning EBMS (espaces réservés, dates d'exploitation)"><summary>Salon <b></b></summary><div class="liste"><div class="mode"><label title="Les réserves du salon : toutes celles de son événement BatiScript, sans tenir compte des espaces ni des dates du Planning EBMS"><input type="radio" name="r-sal-mode" value="sortie" checked><span>État des lieux de sortie</span></label><label title="L'existant avant le salon : toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve dans EBMS et des sanitaires de ses halls, créées avant son 1er jour d'exploitation, tous événements confondus (réglable dans Paramètres)"><input type="radio" name="r-sal-mode" value="entree"><span>État des lieux d'entrée</span></label></div><div class="plus"><span class="lien" id="r-sal-plus-btn" title="Pour l'état des lieux d'entrée. Les halls du salon et leurs sanitaires viennent du Planning EBMS : cochez ici les autres zones à ajouter (extérieurs, salles de réunions, loges…). Elles s'ajoutent aux zones du salon choisi.">Espaces en plus</span><div id="r-sal-plus" hidden></div></div><div class="outils"><input id="r-sal-txt" placeholder="chercher un salon…"><span class="lien" id="r-sal-rien">retirer</span></div><div id="r-sal-liste"></div></div></details><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
     </div>
     <div class="filtres" id="r-filtres"></div>
@@ -950,7 +952,8 @@ document.addEventListener('click', ev => { document.querySelectorAll('details.mu
 
 /* Passerelle avec le Planning EBMS de l'appli Équipe (option) : le bouton « Salon » liste ses salons (lus une fois, à l'ouverture
    de la liste) ; un clic règle le rapport pour ce salon. Les autres réglages (lot, état, colonnes, modèle…) sont gardés. */
-const SAL = { liste: null, charge: null, id: '', plus: new Set() };
+const SAL = { liste: null, charge: null, id: '', plus: new Set(), voirRetires: false };
+const masques = () => new Set(((S.config && S.config.salon && S.config.salon.masques) || []).map(String));
 function salonChoisi(s, R) {
   // salon retiré : le nom et le sous-titre qu'il avait posés s'effacent (s'ils n'ont pas été retouchés)
   if (!s && SAL.id) { if ($('r-titre').value === SAL.titre) $('r-titre').value = ''; if ($('r-sous').value === SAL.sous) $('r-sous').value = ''; }
@@ -963,10 +966,15 @@ function dessinerSalons() {
   const box = $('r-sal-liste');
   if (!SAL.liste) { box.innerHTML = '<p class="aide" style="margin:4px">Lecture du Planning EBMS…</p>'; return; }
   const f = L.norm($('r-sal-txt').value), evs = RAP.options(RP.lignes, 'ev').map(o => o[0]);
-  const vus = SAL.liste.filter(s => !f || L.norm(RAP.nomSalon(s)).indexOf(f) >= 0);
-  box.innerHTML = vus.length ? vus.map(s => '<div class="mod' + (s.id === SAL.id ? ' choisi' : '') + '" data-id="' + esc(s.id) + '" title="' + esc(String(s.halls || '').trim() || 'Aucun espace dans le Planning EBMS') + '"><span>' + esc(RAP.nomSalon(s)) + '</span>' +
-      (RAP.evDuSalon(s, evs) ? '<em title="Événement trouvé dans les réserves BatiScript">BatiScript</em>' : '') + '<i>' + esc(RAP.periodeSalon(s).replace(/\/\d{4}(?= au)/, '')) + '</i></div>').join('')
-    : '<p class="aide" style="margin:4px">' + (SAL.liste.length ? 'Aucun salon à ce nom.' : 'Aucun salon dans le Planning EBMS : importez un export EBMS dans l\'appli Équipe (Planning global › Planning EBMS).') + '</p>';
+  // salons retirés de la liste (croix) : leurs titres EBMS sont gardés dans DevisParam/config (salon.masques), pour toute l'équipe
+  const M = masques(), filtre = s => !f || L.norm(RAP.nomSalon(s)).indexOf(f) >= 0;
+  const vus = SAL.liste.filter(s => !M.has(s.salon) && filtre(s)), retires = SAL.liste.filter(s => M.has(s.salon));
+  const ligne = (s, retire) => '<div class="mod' + (retire ? ' retire' : s.id === SAL.id ? ' choisi' : '') + '" data-id="' + esc(s.id) + '" title="' + esc(String(s.halls || '').trim() || 'Aucun espace dans le Planning EBMS') + '"><span>' + esc(RAP.nomSalon(s)) + '</span>' +
+      (!retire && RAP.evDuSalon(s, evs) ? '<em title="Événement trouvé dans les réserves BatiScript">BatiScript</em>' : '') + '<i>' + esc(RAP.periodeSalon(s).replace(/\/\d{4}(?= au)/, '')) + '</i>' +
+      (retire ? '<button data-remettre title="Remettre ce salon dans la liste">remettre</button>' : '<button data-suppr title="Retirer ce salon de la liste, pour toute l\'équipe (il se remet depuis « Salons retirés », en bas de la liste)">×</button>') + '</div>';
+  box.innerHTML = (vus.length ? vus.map(s => ligne(s)).join('')
+    : '<p class="aide" style="margin:4px">' + (SAL.liste.length ? (retires.length && !f ? 'Tous les salons ont été retirés de la liste.' : 'Aucun salon à ce nom.') : 'Aucun salon dans le Planning EBMS : importez un export EBMS dans l\'appli Équipe (Planning global › Planning EBMS).') + '</p>') +
+    (retires.length ? '<div class="retires"><span class="lien" data-retires>Salons retirés (' + retires.length + ')' + (SAL.voirRetires ? ' ▾' : ' ▸') + '</span></div>' + (SAL.voirRetires ? retires.filter(filtre).map(s => ligne(s, true)).join('') : '') : '');
 }
 /* Espaces en plus : le Planning EBMS donne les halls (leurs sanitaires suivent d'office) et les accueils ; les autres zones
    (extérieurs, salles de réunions, loges…) se cochent ici et s'ajoutent aux zones du salon. Le choix est gardé d'un salon à l'autre, jusqu'à la fermeture de la page. */
@@ -992,9 +1000,22 @@ $('r-salons').addEventListener('toggle', () => {
 });
 $('r-sal-txt').addEventListener('input', dessinerSalons);
 $('r-sal-rien').addEventListener('click', () => { salonChoisi(null); dessinerSalons(); $('r-salons').open = false; majRapport(); });
-$('r-sal-liste').addEventListener('click', ev => {
+$('r-sal-liste').addEventListener('click', async ev => {
+  // la liste est redessinée : sans cela, le clic passerait pour un clic « ailleurs » et la refermerait
+  if (ev.target.dataset.retires !== undefined) { ev.stopPropagation(); SAL.voirRetires = !SAL.voirRetires; return dessinerSalons(); }
   const li = ev.target.closest('.mod'); if (!li) return;
-  const s = (SAL.liste || []).find(x => x.id === li.dataset.id); if (s) appliquerSalon(s);
+  const s = (SAL.liste || []).find(x => x.id === li.dataset.id); if (!s) return;
+  const retirer = ev.target.dataset.suppr !== undefined, remettre = ev.target.dataset.remettre !== undefined;
+  if (!retirer && !remettre) { if (!li.classList.contains('retire')) appliquerSalon(s); else ev.stopPropagation(); return; }
+  ev.stopPropagation();
+  const M = masques(); if (retirer) M.add(s.salon); else M.delete(s.salon);
+  try {
+    await FB.majParam('config', { salon: { masques: [...M].slice(-1000) } });
+    if (!S.config) S.config = {}; S.config.salon = Object.assign({}, S.config.salon, { masques: [...M] });
+    if (retirer && s.id === SAL.id) { salonChoisi(null); majRapport(); }
+    dessinerSalons();
+    toast(retirer ? '« ' + RAP.nomSalon(s) + ' » retiré de la liste des salons. Pour le remettre : « Salons retirés », en bas de la liste.' : '« ' + RAP.nomSalon(s) + ' » remis dans la liste des salons.');
+  } catch (e) { toast(e && e.message ? e.message : String(e), true); }
 });
 function appliquerSalon(s, ouvert) {
   const mode = document.querySelector('input[name="r-sal-mode"]:checked').value;
@@ -1354,6 +1375,7 @@ FB.onAuth(a => {
     S[nom] = val; S.charge[nom] = true;
     if (nom === 'bpu') OPTS = null;
     if (nom === 'modeles') dessinerModeles();
+    if (nom === 'config' && $('r-salons').open) dessinerSalons();
     dessiner();
   }, msg => toast(msg, true));
 });
