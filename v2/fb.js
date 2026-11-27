@@ -150,6 +150,10 @@ export const majRegistre = (id, data) => wrap(F.setDoc(F.doc(db, 'DevisRegistre'
 export const supprRegistre = id => wrap(F.deleteDoc(F.doc(db, 'DevisRegistre', id)));
 export const effacerChamp = () => F.deleteField();
 
+/* Passerelle avec l'appli Consommations halls : ses salons (nom, dates, halls loués), lus une seule fois, à la demande.
+   Lecture seule : l'appli devis n'écrit jamais dans ConsoSalons. */
+export const salonsConso = () => wrap(F.getDocs(F.collection(db, 'ConsoSalons'))).then(s => s.docs.map(d => Object.assign({}, d.data(), { id: d.id })));
+
 // Numéro de devis suivant, attribué dans une transaction (deux personnes ne peuvent pas obtenir le même)
 export async function attribuerNumero(regId, salon, annee) {
   return wrap(F.runTransaction(db, async tx => {
