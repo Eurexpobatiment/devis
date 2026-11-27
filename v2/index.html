@@ -109,6 +109,7 @@
   #r-salons .liste { min-width: 320px; max-width: min(380px, 90vw); }
   #r-salons .mode { display: flex; gap: 4px; margin-bottom: 6px; } #r-salons .mode label { flex: 1; justify-content: center; border: 1px solid var(--ligne); font-size: 12.5px; padding: 5px 6px; }
   #r-salons .mode label:has(input:checked) { background: #E6F6F2; border-color: var(--vert-fonce); color: var(--vert-fonce); font-weight: 700; } #r-salons .mode input { display: none; }
+  #r-salons .plus { margin: 0 2px 8px; font-size: 12.5px; } #r-sal-plus { max-height: 170px; overflow: auto; border: 1px solid var(--ligne); border-radius: 6px; margin-top: 4px; padding: 2px; }
   #r-salons .mod { display: flex; gap: 6px; align-items: center; padding: 5px 4px; border-radius: 5px; font-size: 13px; cursor: pointer; }
   #r-salons .mod:hover { background: var(--fond); } #r-salons .mod span { flex: 1; overflow-wrap: anywhere; } #r-salons .mod i { font-style: normal; color: var(--gris); font-size: 11.5px; white-space: nowrap; }
   #r-salons .mod.choisi { background: var(--jaune); } #r-salons .mod em { font-style: normal; font-size: 11px; color: var(--vert-fonce); border: 1px solid var(--vert-fonce); border-radius: 10px; padding: 0 6px; white-space: nowrap; }
@@ -210,8 +211,8 @@
 
   <section id="vue-rapport" class="vue">
     <div class="barre">
-      <div><h2>Édition de rapport</h2><p class="aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon de l'appli Consommations halls et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p></div>
-      <div class="actions"><details class="multi" id="r-salons" title="Facultatif : régler le rapport d'après un salon de l'appli Consommations halls (halls loués, dates)"><summary>Salon <b></b></summary><div class="liste"><div class="mode"><label title="Les réserves du salon : son événement BatiScript ; s'il est introuvable, ses halls sur la période du salon (délais réglables dans Paramètres)"><input type="radio" name="r-sal-mode" value="sortie" checked><span>État des lieux de sortie</span></label><label title="L'existant avant le salon : toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise, créées avant son 1er jour, tous événements confondus (réglable dans Paramètres)"><input type="radio" name="r-sal-mode" value="entree"><span>État des lieux d'entrée</span></label></div><div class="outils"><input id="r-sal-txt" placeholder="chercher un salon…"><span class="lien" id="r-sal-rien">retirer</span></div><div id="r-sal-liste"></div></div></details><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
+      <div><h2>Édition de rapport</h2><p class="aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon de l'appli Consommations halls et règle le rapport pour lui (« Espaces en plus » ajoute aux halls loués les autres espaces utilisés : sanitaires, accueils, extérieurs…) : en état des lieux de sortie, les seules réserves du salon ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p></div>
+      <div class="actions"><details class="multi" id="r-salons" title="Facultatif : régler le rapport d'après un salon de l'appli Consommations halls (halls loués, dates)"><summary>Salon <b></b></summary><div class="liste"><div class="mode"><label title="Les réserves du salon : son événement BatiScript ; s'il est introuvable, ses halls sur la période du salon (délais réglables dans Paramètres)"><input type="radio" name="r-sal-mode" value="sortie" checked><span>État des lieux de sortie</span></label><label title="L'existant avant le salon : toutes les réserves encore ouvertes (à corriger, en attente) des halls et espaces qu'il utilise, créées avant son 1er jour, tous événements confondus (réglable dans Paramètres)"><input type="radio" name="r-sal-mode" value="entree"><span>État des lieux d'entrée</span></label></div><div class="plus"><span class="lien" id="r-sal-plus-btn" title="Consommations halls ne donne que les halls loués : cochez ici les autres espaces utilisés par le salon (sanitaires, accueils, extérieurs…). Ils s'ajoutent aux halls du salon choisi.">Espaces en plus</span><div id="r-sal-plus" hidden></div></div><div class="outils"><input id="r-sal-txt" placeholder="chercher un salon…"><span class="lien" id="r-sal-rien">retirer</span></div><div id="r-sal-liste"></div></div></details><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
     </div>
     <div class="filtres" id="r-filtres"></div>
     <div class="filtres">
@@ -930,7 +931,7 @@ document.addEventListener('click', ev => { document.querySelectorAll('details.mu
 
 /* Passerelle avec l'appli Consommations halls (option) : le bouton « Salon » liste ses salons (lus une fois, à l'ouverture
    de la liste) ; un clic règle le rapport pour ce salon. Les autres réglages (lot, état, colonnes, modèle…) sont gardés. */
-const SAL = { liste: null, charge: null, id: '' };
+const SAL = { liste: null, charge: null, id: '', plus: new Set() };
 function salonChoisi(s, R) {
   // salon retiré : le nom et le sous-titre qu'il avait posés s'effacent (s'ils n'ont pas été retouchés)
   if (!s && SAL.id) { if ($('r-titre').value === SAL.titre) $('r-titre').value = ''; if ($('r-sous').value === SAL.sous) $('r-sous').value = ''; }
@@ -948,9 +949,24 @@ function dessinerSalons() {
       (RAP.evDuSalon(s, evs) ? '<em title="Événement trouvé dans les réserves BatiScript">BatiScript</em>' : '') + '<i>' + esc(RAP.periodeSalon(s).replace(/\/\d{4}(?= au)/, '')) + '</i></div>').join('')
     : '<p class="aide" style="margin:4px">' + (SAL.liste.length ? 'Aucun salon à ce nom.' : 'Aucun salon dans Consommations halls.') + '</p>';
 }
+/* Espaces en plus : Consommations halls ne connaît que les halls loués ; les autres espaces utilisés (sanitaires, accueils,
+   extérieurs…) se cochent ici et s'ajoutent aux halls du salon. Le choix est gardé d'un salon à l'autre, jusqu'à la fermeture de la page. */
+function dessinerPlus() {
+  const box = $('r-sal-plus'), zones = RAP.options(RP.lignes, 'hall');
+  box.innerHTML = zones.map(o => '<label><input type="checkbox" value="' + esc(o[0]) + '"' + (SAL.plus.has(o[0]) ? ' checked' : '') + '><span>' + esc(o[0]) + '</span><i>' + o[1] + '</i></label>').join('')
+    || '<p class="aide" style="margin:4px">Aucune réserve synchronisée.</p>';
+  $('r-sal-plus-btn').textContent = 'Espaces en plus' + (SAL.plus.size ? ' (' + SAL.plus.size + ')' : '') + (box.hidden ? ' ▸' : ' ▾');
+}
+$('r-sal-plus-btn').addEventListener('click', () => { $('r-sal-plus').hidden = !$('r-sal-plus').hidden; dessinerPlus(); });
+$('r-sal-plus').addEventListener('change', ev => {
+  if (ev.target.checked) SAL.plus.add(ev.target.value); else SAL.plus.delete(ev.target.value);
+  dessinerPlus();
+  // un salon est déjà choisi : son rapport est réglé de nouveau, avec ces espaces
+  const s = SAL.id && (SAL.liste || []).find(x => x.id === SAL.id); if (s) appliquerSalon(s, true);
+});
 $('r-salons').addEventListener('toggle', () => {
   if (!$('r-salons').open) return;
-  dessinerSalons();
+  dessinerSalons(); dessinerPlus();
   if (SAL.liste || SAL.charge) return;
   SAL.charge = FB.salonsConso().then(l => { SAL.liste = RAP.trierSalons(l); dessinerSalons(); })
     .catch(e => { SAL.charge = null; $('r-sal-liste').innerHTML = '<p class="aide" style="margin:4px;color:var(--alerte)">Salons illisibles : ' + esc(e && e.message ? e.message : String(e)) + '</p>'; });
@@ -959,10 +975,15 @@ $('r-sal-txt').addEventListener('input', dessinerSalons);
 $('r-sal-rien').addEventListener('click', () => { salonChoisi(null); dessinerSalons(); $('r-salons').open = false; majRapport(); });
 $('r-sal-liste').addEventListener('click', ev => {
   const li = ev.target.closest('.mod'); if (!li) return;
-  const s = (SAL.liste || []).find(x => x.id === li.dataset.id); if (!s) return;
+  const s = (SAL.liste || []).find(x => x.id === li.dataset.id); if (s) appliquerSalon(s);
+});
+function appliquerSalon(s, ouvert) {
   const mode = document.querySelector('input[name="r-sal-mode"]:checked').value;
   const R = RAP.reglagesSalon(s, mode, RP.lignes, S.config && S.config.salon);
   if (!R.ok) return toast(R.err, true);
+  // espaces en plus : ajoutés aux halls du salon (sortie réglée sur l'événement sans filtre de halls : toutes ses réserves y sont déjà)
+  const zones = RAP.options(RP.lignes, 'hall').map(o => o[0]), plus = R.halls.length ? zones.filter(z => SAL.plus.has(z) && R.halls.indexOf(z) < 0) : [];
+  R.halls = R.halls.concat(plus);
   RP.sel.ev = new Set(R.ev ? [R.ev] : []);
   RP.sel.hall = new Set(R.halls); RP.sel.plan.clear(); RP.sel.emp.clear();
   // entrée : seulement les réserves encore ouvertes ; sortie : le filtre État posé par une entrée précédente est retiré (un filtre choisi à la main est gardé)
@@ -970,12 +991,12 @@ $('r-sal-liste').addEventListener('click', ev => {
   if (mode === 'entree') { if (R.etats.length || posee) RP.sel.etat = new Set(R.etats); } else if (posee) RP.sel.etat.clear();
   $('r-du').value = R.du; $('r-au').value = R.au;
   $('r-titre').value = R.titre; $('r-sous').value = R.sous;
-  salonChoisi(s, R); $('r-salons').open = false;
-  dessinerRapport();
-  toast(R.parEv ? 'Rapport réglé sur l\'événement « ' + R.ev + ' »' + (R.halls.length ? ', limité à ' + R.halls.length + ' hall(s) / zone(s) du salon.' : '.')
-    : (mode === 'entree' ? 'Rapport d\'entrée' : 'Événement introuvable dans BatiScript : rapport') + ' réglé sur ' + R.halls.length + ' hall(s) / zone(s) du salon' + (R.etats.length ? ', réserves ' + R.etats.join(' / ').toLowerCase() : '') + '.' +
+  salonChoisi(s, R); if (!ouvert) $('r-salons').open = false;
+  dessinerRapport(); if (ouvert) dessinerSalons();
+  toast(R.parEv ? 'Rapport réglé sur l\'événement « ' + R.ev + ' »' + (R.halls.length ? ', limité à ' + R.halls.length + ' hall(s) / zone(s) du salon' + (plus.length ? ', dont ' + plus.length + ' espace(s) en plus.' : '.') : SAL.plus.size ? ' : toutes ses réserves, espaces en plus compris.' : '.')
+    : (mode === 'entree' ? 'Rapport d\'entrée' : 'Événement introuvable dans BatiScript : rapport') + ' réglé sur ' + R.halls.length + ' hall(s) / zone(s) du salon' + (plus.length ? ', dont ' + plus.length + ' espace(s) en plus' : '') + (R.etats.length ? ', réserves ' + R.etats.join(' / ').toLowerCase() : '') + '.' +
       (R.ignores.length ? ' Sans réserve ou sans équivalent, non filtrés : ' + R.ignores.join(', ') + '.' : ''), !R.parEv && mode !== 'entree');
-});
+}
 
 /* Modèles de rapport : réglages enregistrés dans Firebase (DevisParam/modeles), communs à toute l'équipe */
 const modeles = () => Object.entries((S.modeles && S.modeles.liste) || {}).map(([id, m]) => Object.assign({ id }, m)).filter(m => m && m.nom).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
