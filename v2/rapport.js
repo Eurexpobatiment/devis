@@ -110,22 +110,29 @@ export function grouper(lignes, k) {
   return out;
 }
 
-/* ---------- Passerelle avec l'appli Consommations halls (option) ----------
- * Un salon de l'appli conso = { salon, debut, fin (2026-11-17), halls : « Hall 4.1, Hall 4.2 A, Acceuil, PDL… » }.
- * On en tire les réglages du rapport : l'événement BatiScript du même nom et, pour l'état des lieux d'entrée seulement,
- * les halls loués et les dates. L'état des lieux de sortie ne lit ni les halls ni les dates de Consommations halls. */
+/* ---------- Passerelle avec le Planning EBMS de l'appli Équipe (option) ----------
+ * Les salons viennent des exports « Planning réservations » d'EBMS importés dans l'appli Équipe (Planning global › Planning EBMS).
+ * Un salon = { id, salon (titre EBMS), debut, fin (2026-11-17 : 1er et dernier jour d'EXPLOITATION, montage et démontage
+ * laissés de côté), esp : espaces EBMS réservés (« H. 2.1.A », « Accueil Confluence »…), halls : les mêmes, en clair }.
+ * On en tire les réglages du rapport : l'événement BatiScript du salon et, pour l'état des lieux d'entrée seulement,
+ * les zones BatiScript de ses espaces (halls + leurs sanitaires, d'office) et la date. L'état des lieux de sortie ne lit
+ * ni les espaces ni les dates du planning. */
 const cle = t => L.norm(t).replace(/[^a-z0-9]/g, '');
 const AN = /\b((?:19|20)\d\d)\b/;
-const sansAn = t => cle(String(t || '').replace(new RegExp(AN.source, 'g'), ''));
 const estIso = d => /^\d{4}-\d\d-\d\d$/.test(d || '');
 const frIso = d => estIso(d) ? d.slice(8) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '';
 const decale = (d, n) => { const p = d.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10); };
+const jourN = d => { const p = d.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); };
+const isoN = n => new Date(n * 864e5).toISOString().slice(0, 10);
 /* Réglages de la passerelle, modifiables dans l'onglet Paramètres (DevisParam/config, champ « salon ») :
- *  avant : entrée → réserves créées jusqu'à N jours avant le 1er jour du salon (1 = la veille)
+ *  avant : entrée → réserves créées jusqu'à N jours avant le 1er jour d'exploitation (1 = la veille)
  *  etatsEntree : entrée → états gardés (les réserves encore ouvertes) ; liste vide = tous les états
- *  corr : entrée → correspondance des halls, une ligne « nom dans Consommations halls = zone ; zone… » (« Accueil* » = toutes les zones qui commencent par Accueil)
+ *  corrEbms : entrée → correspondances en plus de la règle des halls, une ligne « espace EBMS ou hall = zone ; zone… »
+ *             (« Accueil Sanitaires* » = toutes les zones qui commencent ainsi)
  *  sousEntree, sousSortie : début du sous-titre du rapport */
-export const SALON_DEF = { avant: 1, etatsEntree: ['À corriger', 'En attente'], corr: ['Acceuil = Accueil*', 'PDL = Place des Lumières'],
+export const SALON_DEF = { avant: 1, etatsEntree: ['À corriger', 'En attente'],
+  corrEbms: ['Accueil Principal = Accueil Entrée principale ; Accueil Sanitaires*', 'Accueil Confluence = Confluence Accueil R+1',
+    'Hall 2.1 = Sanitaires 213', 'Hall 3.1 = Sanitaires 213', 'Hall 5.1 = Sanitaires 516', 'Hall 6.1 = Sanitaires 516'],
   sousEntree: 'État des lieux d\'entrée', sousSortie: 'État des lieux de sortie' };
 export function reglagesPasserelle(c) {
   c = c || {};
@@ -133,61 +140,163 @@ export function reglagesPasserelle(c) {
   const txt = (v, d) => typeof v === 'string' ? v.trim().slice(0, 80) : d;
   return { avant: ent(c.avant, SALON_DEF.avant, 0),
     etatsEntree: (Array.isArray(c.etatsEntree) ? c.etatsEntree : SALON_DEF.etatsEntree).map(l => String(l).trim().slice(0, 40)).filter(Boolean).slice(0, 20),
-    corr: (Array.isArray(c.corr) ? c.corr : SALON_DEF.corr).map(l => String(l).trim()).filter(l => l.indexOf('=') > 0).slice(0, 200),
+    corrEbms: (Array.isArray(c.corrEbms) ? c.corrEbms : SALON_DEF.corrEbms).map(l => String(l).trim()).filter(l => l.indexOf('=') > 0).slice(0, 200),
     sousEntree: txt(c.sousEntree, SALON_DEF.sousEntree), sousSortie: txt(c.sousSortie, SALON_DEF.sousSortie) };
 }
 export const anSalon = s => (estIso(s.debut) ? s.debut.slice(0, 4) : '') || (AN.exec(s.salon || '') || [])[1] || '';
 export const nomSalon = s => { const n = String(s.salon || '').trim(), a = anSalon(s); return n + (a && !AN.test(n) ? ' ' + a : ''); };
 export const periodeSalon = s => estIso(s.debut) && estIso(s.fin) ? (s.debut === s.fin ? 'le ' + frIso(s.debut) : 'du ' + frIso(s.debut) + ' au ' + frIso(s.fin)) : '';
+// Nom d'un espace EBMS en clair (comme dans le Planning EBMS de l'appli Équipe) : « H. 02.1 » → « Hall 2.1 »
+export const nomEspace = n => String(n || '').trim().replace(/^H\. ?0?(?=\d)/, 'Hall ').replace(/^Gal\. /, 'Galerie ').replace(/^Vest\. Gal\. /, 'Vestiaire galerie ')
+  .replace(/^Pass\. /, 'Passage ').replace(/^Bur\. /, 'Bureau ');
 
-// Salons de l'appli conso, du plus récent au plus ancien
-export const trierSalons = salons => salons.filter(s => s && String(s.salon || '').trim())
-  .sort((a, b) => String(b.debut || '').localeCompare(String(a.debut || '')) || cmpTxt(a.salon, b.salon));
-
-// Événement BatiScript du salon : même nom (sans accents ni ponctuation) et même année (« Epoqu Auto » 2026 → « Epoqu'Auto 2026 »)
-export function evDuSalon(s, evs) {
-  const c = sansAn(s.salon), an = anSalon(s);
-  if (!c) return '';
-  return evs.find(e => sansAn(e) === c && (AN.exec(e) || [])[1] === an) || evs.find(e => sansAn(e) === c && !AN.test(e)) || '';
+/* Salons du Planning EBMS. docs : les périodes importées (Documents/ebms-…, champ « data » = JSON de l'export :
+ * esp [[groupe, espace]], titres, T [[esp, jour, nbJours, titre…]], P [[esp, jour, nbJours, phase…]]).
+ * Comme dans l'appli Équipe, sur les jours communs à deux imports le plus récent l'emporte. Un salon à cheval sur deux
+ * trimestres est recollé par son titre. Seules les réservations qui ont une phase d'exploitation (code E) sont gardées :
+ * les travaux, options et blocages sans exploitation ne sont pas des salons. */
+export function salonsEbms(docs) {
+  const per = [];
+  (docs || []).forEach(x => {
+    try { const o = JSON.parse(x.data); if (o && estIso(o.debut) && estIso(o.fin) && Array.isArray(o.T) && Array.isArray(o.esp) && Array.isArray(o.titres)) per.push(Object.assign(o, { majLe: String(x.majLe || '') })); } catch (e) {}
+  });
+  per.sort((a, b) => a.majLe.localeCompare(b.majLe) || a.debut.localeCompare(b.debut));
+  // morceaux de [s, e] que les imports suivants ne recouvrent pas
+  const reste = (s, e, i) => {
+    let R = [[s, e]];
+    for (let j = i + 1; j < per.length && R.length; j++) {
+      const x = jourN(per[j].debut), y = jourN(per[j].fin);
+      R = R.flatMap(([a, b]) => b < x || a > y ? [[a, b]] : [].concat(a < x ? [[a, x - 1]] : [], b > y ? [[y + 1, b]] : []));
+    }
+    return R;
+  };
+  const evs = new Map();
+  per.forEach((p, i) => {
+    const o = jourN(p.debut), expl = new Map();
+    (p.P || []).forEach(q => { if (q[3] === 'E') { if (!expl.has(q[0])) expl.set(q[0], []); expl.get(q[0]).push([o + q[1], o + q[1] + q[2] - 1]); } });
+    p.T.forEach(t => {
+      const esp = p.esp[t[0]], titre = String(p.titres[t[3]] || '').trim();
+      if (!esp || !titre || esp[0] === 'Repères') return;
+      reste(o + t[1], o + t[1] + t[2] - 1, i).forEach(([x, y]) => {
+        let ev = evs.get(titre); if (!ev) evs.set(titre, ev = { salon: titre, esp: new Set(), d: Infinity, f: -Infinity });
+        ev.esp.add(esp[1]);
+        (expl.get(t[0]) || []).forEach(([a, b]) => { a = Math.max(a, x); b = Math.min(b, y); if (a <= b) { ev.d = Math.min(ev.d, a); ev.f = Math.max(ev.f, b); } });
+      });
+    });
+  });
+  return [...evs.values()].filter(ev => isFinite(ev.d)).map(ev => {
+    const esp = [...ev.esp];
+    return { id: 'ebms:' + ev.salon, salon: ev.salon, debut: isoN(ev.d), fin: isoN(ev.f), esp, halls: lisibles(esp).join(', ') };
+  });
 }
 
-// Halls du salon parmi les halls / zones des réserves : « Hall 6.2A » → Hall 6.2 ; les autres noms passent par la correspondance (« Acceuil = Accueil* »)
-export function hallsDuSalon(s, zones, corr) {
-  const out = new Set(), ignores = [], table = {};
-  (corr || SALON_DEF.corr).forEach(l => { const i = String(l).indexOf('='); if (i > 0) table[cle(l.slice(0, i))] = l.slice(i + 1).split(';').map(x => x.trim()).filter(Boolean); });
-  String(s.halls || '').split(/\s*,\s*/).filter(Boolean).forEach(n => {
-    let z;
-    if (table[cle(n)]) {
-      // ligne de correspondance : elle remplace la règle habituelle pour ce hall
-      z = zones.filter(o => table[cle(n)].some(m => /\*\s*$/.test(m) ? cle(o).indexOf(cle(m)) === 0 : cle(o) === cle(m)));
-    } else { const g = OUT.groupeHall(n); z = zones.filter(o => o === g); }
-    if (z.length) z.forEach(o => out.add(o)); else ignores.push(n);
+// Salons à venir ou tout juste finis d'abord (du plus proche au plus lointain), puis les anciens (du plus récent au plus ancien)
+export function trierSalons(salons, auj) {
+  const seuil = decale(estIso(auj) ? auj : new Date().toISOString().slice(0, 10), -45);
+  const S = salons.filter(s => s && String(s.salon || '').trim());
+  const txt = (a, b) => cmpTxt(a.salon, b.salon);
+  return S.filter(s => String(s.fin || '') >= seuil).sort((a, b) => String(a.debut).localeCompare(String(b.debut)) || txt(a, b))
+    .concat(S.filter(s => String(s.fin || '') < seuil).sort((a, b) => String(b.debut).localeCompare(String(a.debut)) || txt(a, b)));
+}
+
+/* Événement BatiScript du salon. Les titres EBMS sont plus longs (« FESTIVAL JAPAN TOUCH SALON DE L'ASIE 11/2026 » pour
+ * « Japan Touch 2026 ») : même année, et tous les mots de l'événement BatiScript se retrouvent dans le titre EBMS
+ * (sans accents ni ponctuation). Entre plusieurs candidats, celui qui a le plus de mots en commun. */
+const motsEv = t => L.norm(String(t || '').replace(/\b\d{1,2}\s*[\/.]\s*(?=(?:19|20)\d\d\b)/g, ' ').replace(new RegExp(AN.source, 'g'), ' ')).split(/[^a-z0-9]+/).filter(Boolean);
+export function evDuSalon(s, evs) {
+  const T = motsEv(s.salon), an = anSalon(s), col = T.join('');
+  if (!T.length) return '';
+  let best = '', n = 0;
+  evs.forEach(e => {
+    const a = (AN.exec(e) || [])[1]; if (a && a !== an) return;
+    const M = motsEv(e); if (!M.length) return;
+    if (!(M.every(m => T.indexOf(m) >= 0) || M.join('') === col)) return;
+    const score = M.length * 2 + (a ? 1 : 0);
+    if (score > n) { n = score; best = e; }
   });
-  return { halls: [...out].sort(OUT.cmpHall), ignores };
+  return best;
+}
+
+/* Halls réellement réservés. EBMS affiche aussi une réservation sur les lignes « parentes » et sur les combinaisons
+ * (le 2.1.A réservé apparaît sur « H. 2 », « H. 2.1 » et « H. 2.1 A+B ») : on ne lit donc que les lignes les plus fines.
+ * Retour : Map « Hall 2.1 » → lettres réservées (Set : A, B, C) ou null (hall entier, ou hall sans découpage). */
+const HALL_EBMS = /^(?:H\.|Hall)\s*0?(\d+)(?:\.(\d+))?(?:[ .]([A-C](?:\+[A-C])*))?$/i;
+export function hallsEbms(espaces) {
+  const P = (espaces || []).map(n => HALL_EBMS.exec(String(n).trim())).filter(Boolean), sous = new Set(), H = new Map();
+  P.forEach(m => { if (m[2]) sous.add(m[1]); });
+  P.forEach(m => {
+    if (!m[2] && !m[3] && sous.has(m[1])) return;   // « H. 2 » : ses halls 2.1, 2.2… sont lus à part
+    const k = 'Hall ' + Number(m[1]) + (m[2] ? '.' + Number(m[2]) : '');
+    if (!H.has(k)) H.set(k, { seuls: new Set(), combis: new Set() });
+    if (m[3]) { const l = m[3].toUpperCase().split('+'); l.forEach(x => (l.length > 1 ? H.get(k).combis : H.get(k).seuls).add(x)); }
+  });
+  const out = new Map();
+  H.forEach((h, k) => out.set(k, h.seuls.size ? h.seuls : h.combis.size ? h.combis : null));
+  return out;
+}
+// Espaces du salon en clair, sans les lignes parentes ni les combinaisons : « Hall 2.1 A, Hall 3.1, Accueil Confluence… »
+function lisibles(esp) {
+  const out = [];
+  hallsEbms(esp).forEach((l, k) => { if (l) [...l].sort().forEach(x => out.push(k + ' ' + x)); else out.push(k); });
+  out.sort(OUT.cmpHall);
+  return out.concat((esp || []).filter(n => !HALL_EBMS.test(String(n).trim())).map(nomEspace));
+}
+// Hall et lettres d'une zone BatiScript : « Sanitaires Hall 2.1 BC NORD 2.08 » → { n: 2, m: 1, lettres: 'BC' }
+function hallZone(z) {
+  const m = /hall\s*(\d+)(?:\.(\d+))?/i.exec(String(z || '')); if (!m) return null;
+  const l = /^\s+([A-C]{1,3})(?![A-Za-zÀ-ÿ])/.exec(String(z).slice(m.index + m[0].length));
+  return { n: Number(m[1]), m: m[2] ? Number(m[2]) : 0, lettres: l ? l[1] : '' };
+}
+
+/* Zones BatiScript d'un salon, parmi les zones des réserves :
+ *  - ses halls : « H. 2.1.A » → « Hall 2.1 A » (une zone sans lettre vaut pour tout le hall) ;
+ *  - d'office, les sanitaires de ces halls (« Sanitaires Hall 3.2 latéral », « Sanitaires Hall 2.1 BC NORD 2.08 ») ;
+ *  - la correspondance (réglage corrEbms), lue pour chaque espace EBMS (« Accueil Principal ») et chaque hall réservé (« Hall 5.1 »).
+ * Retour : { zones, sanit (nombre de zones sanitaires), ignores (espaces EBMS sans zone parmi les réserves) } */
+export function zonesDuSalon(s, zones, corr) {
+  const out = new Set(), table = {}, H = hallsEbms(s.esp), trouves = new Set(), ignores = [];
+  (corr || SALON_DEF.corrEbms).forEach(l => { const i = String(l).indexOf('='); if (i > 0) { const k = cle(l.slice(0, i)); table[k] = (table[k] || []).concat(l.slice(i + 1).split(';').map(x => x.trim()).filter(Boolean)); } });
+  const parTable = k => { const t = table[cle(k)]; return t ? zones.filter(o => t.some(m => /\*\s*$/.test(m) ? cle(o).indexOf(cle(m)) === 0 : cle(o) === cle(m))) : []; };
+  zones.forEach(z => {
+    const h = hallZone(z); if (!h || !/^\s*(hall|sanitaires?)(?![a-zà-ÿ])/i.test(z)) return;
+    const k = [...H.keys()].find(k => k === 'Hall ' + h.n + (h.m ? '.' + h.m : '') || k === 'Hall ' + h.n);   // « Hall 2 » entier : toutes ses zones 2.x
+    if (!k) return;
+    const l = H.get(k);
+    if (h.lettres && l && ![...l].some(x => h.lettres.indexOf(x) >= 0)) return;   // « Hall 2.1 BC » alors que seul le 2.1.A est réservé
+    out.add(z); trouves.add(k);
+  });
+  H.forEach((l, k) => { const z = parTable(k); z.forEach(o => out.add(o)); if (z.length) trouves.add(k); if (!trouves.has(k)) ignores.push(k); });
+  (s.esp || []).filter(n => !HALL_EBMS.test(String(n).trim())).forEach(n => {
+    const z = parTable(n).concat(parTable(nomEspace(n)));
+    if (z.length) z.forEach(o => out.add(o)); else ignores.push(nomEspace(n));
+  });
+  const Z = [...out].sort(OUT.cmpHall);
+  return { zones: Z, sanit: Z.filter(z => /sanitaire/i.test(z)).length, ignores };
 }
 
 /* Réglages du rapport pour un salon. mode :
  *  'sortie' : les réserves du salon, c'est-à-dire toutes celles de son événement BatiScript (tous halls et zones), sans rien
- *             lire de Consommations halls (ni halls ni dates). Événement introuvable dans BatiScript → pas de rapport.
- *  'entree' : l'existant avant le salon → halls du salon, tous événements, réserves encore ouvertes (réglage « etatsEntree » :
- *             à corriger, en attente) créées jusqu'à N jours avant le 1er jour (réglage « avant »).
- * Retour : { ok, err, ev, halls, etats, du, au (2026-11-17 ou ''), titre, sous, ignores, parEv } */
+ *             lire du planning (ni espaces ni dates). Événement introuvable dans BatiScript → pas de rapport.
+ *  'entree' : l'existant avant le salon → zones de ses espaces EBMS (halls + sanitaires), tous événements, réserves encore
+ *             ouvertes (réglage « etatsEntree » : à corriger, en attente) créées jusqu'à N jours avant le 1er jour
+ *             d'exploitation (réglage « avant »).
+ * Retour : { ok, err, ev, zones, sanit, etats, du, au (2026-11-17 ou ''), titre, sous, ignores, parEv } */
 export function reglagesSalon(s, mode, lignes, reglages) {
   const P = reglagesPasserelle(reglages);
-  const evs = options(lignes, 'ev').map(o => o[0]), zones = options(lignes, 'hall').map(o => o[0]);
+  const evs = options(lignes, 'ev').map(o => o[0]), zones = options(lignes, 'plan').map(o => o[0]);
   const ev = evDuSalon(s, evs);
-  const R = { ok: true, err: '', ev: '', halls: [], etats: [], du: '', au: '', ignores: [], parEv: false, titre: nomSalon(s),
+  const R = { ok: true, err: '', ev: '', zones: [], sanit: 0, etats: [], du: '', au: '', ignores: [], parEv: false, titre: ev || nomSalon(s),
     sous: mode === 'entree' ? P.sousEntree : P.sousSortie };
   if (mode !== 'entree') {
     if (!ev) return Object.assign(R, { ok: false, err: 'Événement « ' + R.titre + ' » introuvable dans BatiScript : aucune réserve de sortie pour ce salon.' });
-    R.ev = ev; R.parEv = true; R.titre = ev; return R;
+    R.ev = ev; R.parEv = true; return R;
   }
-  const H = hallsDuSalon(s, zones, P.corr);
-  if (!estIso(s.debut)) return Object.assign(R, { ok: false, err: 'La date de début de ce salon n\'est pas renseignée dans Consommations halls.' });
-  const e = !String(s.halls || '').trim() ? 'Les halls de ce salon ne sont pas renseignés dans Consommations halls.'
-    : !H.halls.length ? 'Aucune réserve dans les halls de ce salon (' + s.halls + ').' : '';
+  if (!estIso(s.debut)) return Object.assign(R, { ok: false, err: 'Ce salon n\'a pas de dates d\'exploitation dans le Planning EBMS.' });
+  const Z = zonesDuSalon(s, zones, P.corrEbms);
+  const e = !(s.esp || []).length ? 'Ce salon n\'a aucun espace dans le Planning EBMS.'
+    : !Z.zones.length ? 'Aucune réserve dans les espaces de ce salon (' + s.halls + ').' : '';
   if (e) return Object.assign(R, { ok: false, err: e });
-  R.halls = H.halls; R.ignores = H.ignores;
+  R.zones = Z.zones; R.sanit = Z.sanit; R.ignores = Z.ignores;
   R.au = decale(s.debut, -P.avant);
   // états gardés, tels qu'ils sont écrits dans les réserves (« a corriger » → « À corriger ») ; un état réglé mais absent des réserves ne filtre rien de plus
   const voulus = P.etatsEntree.map(e => L.norm(e));
