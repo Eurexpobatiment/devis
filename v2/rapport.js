@@ -176,9 +176,9 @@ export function hallsDuSalon(s, zones, corr) {
 export function reglagesSalon(s, mode, lignes, reglages) {
   const P = reglagesPasserelle(reglages);
   const evs = options(lignes, 'ev').map(o => o[0]), zones = options(lignes, 'hall').map(o => o[0]);
-  const ev = evDuSalon(s, evs), H = hallsDuSalon(s, zones, P.corr), per = periodeSalon(s);
+  const ev = evDuSalon(s, evs), H = hallsDuSalon(s, zones, P.corr);
   const R = { ok: true, err: '', ev: '', halls: [], etats: [], du: '', au: '', ignores: [], parEv: false, titre: nomSalon(s),
-    sous: [mode === 'entree' ? P.sousEntree : P.sousSortie, per ? 'salon ' + per : ''].filter(Boolean).join(' · ') };
+    sous: mode === 'entree' ? P.sousEntree : P.sousSortie };
   const sansHalls = () => !String(s.halls || '').trim() ? 'Les halls de ce salon ne sont pas renseignés dans Consommations halls.'
     : !H.halls.length ? 'Aucune réserve dans les halls de ce salon (' + s.halls + ').' : '';
   if (mode === 'sortie' && ev) { R.ev = ev; R.parEv = true; R.titre = ev; if (P.sortieHalls && H.halls.length) { R.halls = H.halls; R.ignores = H.ignores; } return R; }
