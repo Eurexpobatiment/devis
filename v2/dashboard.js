@@ -11,8 +11,8 @@ const cmpTxt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { 
 /* États, dans l'ordre d'empilement. La couleur suit l'état, jamais son rang. */
 export const ETATS = [
   { lib: 'À corriger', c: '#D9291C' },
-  { lib: 'En attente', c: '#8E44AD' },
-  { lib: 'Corrigée', c: '#F08A1C' },
+  { lib: 'En attente', c: '#F08A1C' },
+  { lib: 'Corrigée', c: '#8E44AD' },
   { lib: 'Validée', c: '#2E9E4F' },
   { lib: 'Abandonnée', c: '#CFCBC7' },
   { lib: 'Autre état', c: '#6B7785' }
