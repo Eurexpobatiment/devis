@@ -10,12 +10,12 @@ const cmpTxt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { 
 
 /* États, dans l'ordre d'empilement. La couleur suit l'état, jamais son rang. */
 export const ETATS = [
-  { lib: 'À corriger', c: '#C8372D' },
-  { lib: 'En attente', c: '#E8A21C' },
-  { lib: 'Corrigée', c: '#4F6BD8' },
-  { lib: 'Validée', c: '#00896E' },
+  { lib: 'À corriger', c: '#D9291C' },
+  { lib: 'En attente', c: '#8E44AD' },
+  { lib: 'Corrigée', c: '#F08A1C' },
+  { lib: 'Validée', c: '#2E9E4F' },
   { lib: 'Abandonnée', c: '#CFCBC7' },
-  { lib: 'Autre état', c: '#8A7F9E' }
+  { lib: 'Autre état', c: '#6B7785' }
 ];
 export function classeEtat(etat) {
   const n = L.norm(etat);
