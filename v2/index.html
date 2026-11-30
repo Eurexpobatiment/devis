@@ -124,7 +124,7 @@
   tr.groupe td { background: #E6F6F2; color: var(--vert-fonce); font-weight: 700; }
   #r-tete th, #r-corps td.fixe { white-space: nowrap; }
   #vue-rapport .tableau { max-height: calc(100vh - 150px); } #vue-rapport td { overflow-wrap: break-word; } #r-corps td.nc { color: var(--alerte); font-weight: 700; }
-  #r-corps a.bs { margin-left: 5px; text-decoration: none; font-weight: 700; color: #00AB89; } #r-corps a.bs:hover { color: #004C46; }
+  a.bs { margin-left: 5px; text-decoration: none; font-weight: 700; color: #00AB89; } a.bs:hover { color: #004C46; }
   .synthese { background: var(--blanc); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   /* Dashboard */
   .d-carte { background: var(--blanc); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(15,23,42,.06); min-width: 0; }
@@ -351,7 +351,7 @@ import * as OUT from './sortie.js?v=9';
 import * as PLANS from './plans.js?v=1';
 import * as RAP from './rapport.js?v=18';
 import * as PHOTOS from './photos.js?v=1';
-import * as DASH from './dashboard.js?v=11';
+import * as DASH from './dashboard.js?v=12';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -641,6 +641,7 @@ function detail(s) {
   remplirFiltres();
   dessinerModale();
   $('modale').classList.add('ouverte');
+  chargerLiensBs();
 }
 
 /* Filtres par colonne (fenêtre « Voir les réserves ») */
@@ -709,7 +710,7 @@ function suggObs(l, B) {
 function ligneHtml(l, i, B, P) {
   const a = B[l.choix], mt = montant(l, B, P);
   const puB = a && L.nombre(a.pu) !== null ? L.nombre(a.pu) * (L.nombre(P.coef) || 1) : null;
-  return '<tr data-i="' + i + '" class="' + (a ? '' : 'ko') + '"><td>' + esc(l.num) + '</td><td>' + esc(l.plan) + '</td><td>' + esc(l.constat) + '</td><td>' + esc(l.obs) + '</td>' +
+  return '<tr data-i="' + i + '" class="' + (a ? '' : 'ko') + '"><td style="white-space:nowrap">' + esc(l.num) + lienBs(l.num) + '</td><td>' + esc(l.plan) + '</td><td>' + esc(l.constat) + '</td><td>' + esc(l.obs) + '</td>' +
     '<td><select data-c="choix">' + (l.choix ? '<option value="' + esc(l.choix) + '" selected>' + esc(l.choix) + '</option>' : '<option value="">— ? —</option>') + '</select></td>' +
     '<td>' + (a ? esc(a.des) : '⚠ Non classé') + viaObs(l) + suggObs(l, B) + (l.choix !== l.auto && l.choix ? ' <span class="badge orange">code forcé</span>' : '') + '</td>' +
     '<td class="num"><input type="number" min="0" step="1" data-c="qte" value="' + esc(l.qte) + '"></td>' +
@@ -874,12 +875,20 @@ function chargerLiensBs() {
   if (BS.encours || Date.now() - BS.quand < 300000 || !S.reserves || !S.reserves.length) return;
   BS.encours = true;
   appelRelais({ positions: true }).then(r => r.json()).then(d => {
-    if (d && d.ok && d.res) { BS.pos = d.res.pos || {}; BS.quand = Date.now(); majRapport(); }
+    if (d && d.ok && d.res) { BS.pos = d.res.pos || {}; BS.quand = Date.now(); majRapport(); liensModale(); DASH.rafraichir(); }
   }).catch(() => {}).finally(() => { BS.encours = false; });
 }
 function lienBs(num) {
   const p = BS.pos && BS.pos[String(num)];
   return p && /^[\w-]+$/.test(p[0]) ? '<a class="bs" target="_blank" rel="noopener" href="' + CONFIG.batiscript + '/item/' + p[0] + '/defects-viewer" title="Ouvrir le plan de la réserve n° ' + esc(String(num)) + ' dans BatiScript">↗</a>' : '';
+}
+// Ajoute le lien aux n° de réserve déjà affichés dans la fenêtre « Voir les réserves » (sans la redessiner : saisies en cours gardées)
+function liensModale() {
+  if (!MOD) return;
+  $('modale-corps').querySelectorAll('tr[data-i]').forEach(tr => {
+    const l = MOD.lignes[Number(tr.dataset.i)], td = tr.firstElementChild;
+    if (l && td && !td.querySelector('a.bs')) td.insertAdjacentHTML('beforeend', lienBs(l.num));
+  });
 }
 function majRapport() {
   const rows = RAP.filtrer(RP.lignes, filtreRapport());
@@ -940,7 +949,7 @@ $('r-raz').addEventListener('click', () => {
 });
 /* ---------- Dashboard ---------- */
 // « Voir la liste des réserves » : mêmes filtres dans l'édition de rapport
-DASH.monter($('vue-dashboard'), { attendre, fini, toast, source: () => (S.meta ? S.meta.dernierImport : ''), versRapport(sel, du, au) {
+DASH.monter($('vue-dashboard'), { attendre, fini, toast, lienBs, source: () => (S.meta ? S.meta.dernierImport : ''), versRapport(sel, du, au) {
   RAP.DIMS.forEach(d => { RP.sel[d.k] = new Set(sel[d.k] || []); });
   $('r-du').value = du; $('r-au').value = au; $('r-txt').value = '';
   dessinerRapport();

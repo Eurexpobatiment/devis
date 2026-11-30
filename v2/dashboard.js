@@ -134,6 +134,8 @@ export function dessiner(lignes) {
   if (!DB.el) return;
   DB.lignes = lignes; listes(); maj();
 }
+// redessine sans toucher aux filtres (ex. liens BatiScript des n° de réserve arrivés)
+export function rafraichir() { if (DB.el && DB.lignes.length) maj(); }
 
 // Répartition par état d'une liste de lignes : [6 valeurs], total
 function parEtat(rows) {
@@ -281,7 +283,7 @@ function maj() {
       '<div class="tableau"><table><thead><tr>' + LISTE.map(c => '<th data-tri="' + c[0] + '">' + c[1] + (DB.tri.k === c[0] ? ' <i>' + (DB.tri.sens > 0 ? '▲' : '▼') + '</i>' : '') + '</th>').join('') + '</tr></thead><tbody>' +
       vues.map(l => '<tr>' + LISTE.map(c => c[0] === 'etat'
         ? '<td class="fixe"><span class="d-pt" style="background:' + ETATS[classeEtat(l.etat)].c + '"></span>' + esc(l.etat) + '</td>'
-        : '<td' + (c[0] === 'num' || c[0] === 'cre' ? ' class="fixe"' : '') + '>' + esc(l[c[0]]) + '</td>').join('') + '</tr>').join('') +
+        : '<td' + (c[0] === 'num' || c[0] === 'cre' ? ' class="fixe"' : '') + '>' + esc(l[c[0]]) + (c[0] === 'num' && DB.hooks.lienBs ? DB.hooks.lienBs(l.num) : '') + '</td>').join('') + '</tr>').join('') +
       '</tbody></table></div>' +
       (rows.length > MAX_LISTE ? '<p class="aide" style="margin-top:8px">Liste limitée aux ' + MAX_LISTE + ' premières réserves ; « Voir la liste des réserves » les donne toutes, avec PDF et Excel.</p>' : '') + '</div>');
   } else {
