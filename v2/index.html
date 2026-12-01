@@ -314,6 +314,7 @@
       <thead id="modale-tete"><tr>
         <th style="width:62px" data-tri="num"><span class="tri">N°<i></i></span><input class="filtre-col" data-f="num" placeholder="filtrer"></th>
         <th style="width:150px" data-tri="plan"><span class="tri">Hall / zone<i></i></span><select class="filtre-col" data-f="plan"></select></th>
+        <th style="width:140px" data-tri="emp"><span class="tri">Emplacement<i></i></span><select class="filtre-col" data-f="emp"></select></th>
         <th style="width:150px" data-tri="constat"><span class="tri">Constat<i></i></span><input class="filtre-col" data-f="constat" placeholder="filtrer"></th>
         <th style="width:180px" data-tri="obs"><span class="tri">Observations<i></i></span><input class="filtre-col" data-f="obs" placeholder="filtrer"></th>
         <th style="width:100px" data-tri="code"><span class="tri">Code<i></i></span><input class="filtre-col" data-f="code" placeholder="filtrer" list="liste-codes"><datalist id="liste-codes"></datalist></th>
@@ -676,11 +677,13 @@ const FILTRES = () => [...$('modale-tete').querySelectorAll('.filtre-col')];
 function remplirFiltres() {
   const opt = (v, t) => '<option value="' + esc(v) + '">' + esc(t) + '</option>';
   const plans = [...new Set(MOD.lignes.map(l => l.plan || ''))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
+  const emps = [...new Set(MOD.lignes.map(l => l.emp || ''))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
   const B = bpuParCode(), codes = [...new Set(MOD.lignes.map(l => l.choix).filter(Boolean))].sort();
   const prestas = [...new Set(MOD.lignes.map(l => (B[l.choix] && B[l.choix].presta) || ''))].sort((a, b) => a.localeCompare(b, 'fr'));
   $('liste-codes').innerHTML = codes.map(c => '<option value="' + esc(c) + '">' + esc(B[c] ? B[c].des : '') + '</option>').join('') + '<option value="Non classé"></option>';
   FILTRES().forEach(f => {
     if (f.dataset.f === 'plan') f.innerHTML = opt('', 'tous') + plans.map(p => p ? opt(p, p) : opt('__vide', '(sans hall)')).join('');
+    else if (f.dataset.f === 'emp') f.innerHTML = opt('', 'tous') + emps.map(p => p ? opt(p, p) : opt('__vide', '(sans emplacement)')).join('');
     else if (f.dataset.f === 'presta') f.innerHTML = opt('', 'tous') + prestas.map(p => p ? opt(p, p) : opt('__vide', '(sans prestataire)')).join('');
     else f.value = '';
     f.classList.remove('actif');
@@ -693,6 +696,7 @@ function garde(l, F, B, P) {
     pu: pu === null ? '' : L.euros(pu), mt: mt === null ? '' : L.euros(mt) };
   for (const k in F) {
     if (k === 'plan') { if ((l.plan || '') !== (F.plan === '__vide' ? '' : F.plan)) return false; }
+    else if (k === 'emp') { if ((l.emp || '') !== (F.emp === '__vide' ? '' : F.emp)) return false; }
     else if (k === 'presta') { if (((a && a.presta) || '') !== (F.presta === '__vide' ? '' : F.presta)) return false; }
     else if (L.norm(txt[k]).indexOf(F[k]) < 0) return false;
   }
@@ -725,7 +729,7 @@ function majSousTitre() {
   const bloc = $('modale-total');
   bloc.classList.toggle('actif', filtre);
   bloc.innerHTML = '<div class="lib">' + (filtre ? 'Total filtré · ' + n + ' réserve' + (n > 1 ? 's' : '') + ' sur ' + MOD.lignes.length : 'Total du devis · ' + n + ' réserve' + (n > 1 ? 's' : '')) + '</div><div class="val">' + esc(t) + '</div>';
-  $('modale-pied').innerHTML = '<tr><td colspan="9">' + (filtre ? 'Total des ' + n + ' réserve' + (n > 1 ? 's' : '') + ' filtrée' + (n > 1 ? 's' : '') : 'Total du devis') + '</td><td class="num">' + esc(t) + '</td></tr>';
+  $('modale-pied').innerHTML = '<tr><td colspan="10">' + (filtre ? 'Total des ' + n + ' réserve' + (n > 1 ? 's' : '') + ' filtrée' + (n > 1 ? 's' : '') : 'Total du devis') + '</td><td class="num">' + esc(t) + '</td></tr>';
 }
 function puDe(l, B, P) {
   const a = B[l.choix]; if (!a) return null;
@@ -746,7 +750,7 @@ function suggObs(l, B) {
 function ligneHtml(l, i, B, P) {
   const a = B[l.choix], mt = montant(l, B, P);
   const puB = a && L.nombre(a.pu) !== null ? L.nombre(a.pu) * (L.nombre(P.coef) || 1) : null;
-  return '<tr data-i="' + i + '" class="' + (a ? '' : 'ko') + '"><td style="white-space:nowrap">' + esc(l.num) + lienBs(l.num) + '</td><td>' + esc(l.plan) + '</td><td>' + esc(l.constat) + '</td><td>' + esc(l.obs) + '</td>' +
+  return '<tr data-i="' + i + '" class="' + (a ? '' : 'ko') + '"><td style="white-space:nowrap">' + esc(l.num) + lienBs(l.num) + '</td><td>' + esc(l.plan) + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.constat) + '</td><td>' + esc(l.obs) + '</td>' +
     '<td><select data-c="choix">' + (l.choix ? '<option value="' + esc(l.choix) + '" selected>' + esc(l.choix) + '</option>' : '<option value="">— ? —</option>') + '</select></td>' +
     '<td>' + (a ? esc(a.des) : '⚠ Non classé') + viaObs(l) + suggObs(l, B) + (l.choix !== l.auto && l.choix ? ' <span class="badge orange">code forcé</span>' : '') + '</td>' +
     '<td>' + esc(a && a.presta ? a.presta : '') + '</td>' +
@@ -755,7 +759,7 @@ function ligneHtml(l, i, B, P) {
     '<td class="num">' + L.euros(mt) + '</td></tr>';
 }
 /* Largeur des colonnes : poignée à droite de chaque en-tête, double-clic = largeur d'origine (mémorisée sur ce poste) */
-const LARG_DEF = { num: 62, plan: 150, constat: 150, obs: 180, code: 100, des: 260, presta: 110, qte: 76, pu: 100, mt: 100 };
+const LARG_DEF = { num: 62, plan: 150, emp: 140, constat: 150, obs: 180, code: 100, des: 260, presta: 110, qte: 76, pu: 100, mt: 100 };
 const LARG = Object.assign({}, LARG_DEF);
 try { Object.assign(LARG, JSON.parse(localStorage.getItem('devis-largeurs') || '{}')); } catch (e) {}
 function appliquerLargeurs() {
