@@ -1,6 +1,6 @@
 /* Devis réserves – Eurexpo · édition de rapport : toutes les réserves de la dernière synchronisation,
  * filtrées (événement, hall, zone, lot, état, entreprise, article BPU, dates, texte), regroupées, puis sorties en PDF ou Excel. */
-import * as L from './logic.js?v=4';
+import * as L from './logic.js?v=5';
 import * as OUT from './sortie.js?v=9';
 
 const C = OUT.C;
