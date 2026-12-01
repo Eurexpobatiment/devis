@@ -308,7 +308,7 @@
     <div class="barre" style="margin:0">
       <div><h2 id="modale-titre"></h2><p class="aide" id="modale-sous"></p></div>
       <div class="total-filtre" id="modale-total"></div>
-      <div class="actions"><button class="btn plein" id="modale-sauver">Enregistrer</button><button class="btn" id="modale-fermer">Fermer</button></div>
+      <div class="actions"><button class="btn" id="modale-prix" title="Remplir les prix (et quantités) depuis le devis d'un prestataire : PDF, Excel ou CSV avec le n° de réserve en début de ligne">Importer des prix</button><button class="btn plein" id="modale-sauver">Enregistrer</button><button class="btn" id="modale-fermer">Fermer</button></div>
     </div>
     <div class="tableau"><table>
       <thead id="modale-tete"><tr>
@@ -327,6 +327,25 @@
       <tfoot id="modale-pied"></tfoot>
     </table></div>
     <p class="aide">Filtres : sous chaque en-tête (texte contenu, sans tenir compte des majuscules ni des accents) ; <span class="lien" id="filtres-raz">effacer les filtres</span>. Largeur : faites glisser le bord droit d'un en-tête. Tri : cliquez sur le nom d'une colonne (▲ croissant, ▼ décroissant, 3e clic = ordre du devis). PU vide = prix du BPU. Un prix saisi ici ne concerne que cette réserve et prime sur le BPU ; il est conservé aux prochaines synchronisations, comme le code forcé et la quantité.</p>
+  </div>
+</div>
+<div class="modale" id="ip-modale" style="z-index:25">
+  <div class="boite" style="width:min(900px,100%)">
+    <div class="barre" style="margin:0">
+      <div><h2>Importer des prix hors BPU</h2><p class="aide" id="ip-sous">Devis d'un prestataire (PDF, Excel ou CSV) : une ligne par réserve, n° de réserve en premier, puis désignation, PU HT et quantité.</p></div>
+      <div class="actions"><button class="btn plein" id="ip-ok" disabled>Appliquer au devis</button><button class="btn" id="ip-fermer">Annuler</button></div>
+    </div>
+    <div class="actions" style="align-items:center;flex-wrap:wrap;gap:14px">
+      <input type="file" id="ip-fichier" accept=".pdf,.xlsx,.xls,.csv">
+      <label class="coche"><input type="checkbox" id="ip-qte" checked> Reprendre les quantités</label>
+      <label class="coche" title="Lignes du devis prestataire sans prix (« - », inclus nettoyage salon…) : la réserve passe à 0 € au lieu du prix BPU"><input type="checkbox" id="ip-zero"> Lignes sans prix → 0 €</label>
+      <label class="coche"><input type="checkbox" id="ip-coef"> <span id="ip-coef-lib">Appliquer le coefficient de refacturation</span></label>
+    </div>
+    <div class="tableau" style="max-height:52vh"><table>
+      <thead><tr><th style="width:70px">N°</th><th>Constat / désignation</th><th class="num" style="width:110px">PU BPU</th><th class="num" style="width:110px">PU importé</th><th class="num" style="width:70px">Qté</th><th style="width:210px">Résultat</th></tr></thead>
+      <tbody id="ip-corps"><tr><td colspan="6" class="aide" style="padding:18px">Choisissez un fichier.</td></tr></tbody>
+    </table></div>
+    <p class="aide">Rien n'est enregistré à cette étape : les prix sont reportés dans la fenêtre « Voir les réserves » (colonne PU HT), à vérifier puis à valider avec « Enregistrer ». Les réserves absentes du fichier gardent leur prix actuel. Pour revenir au prix BPU d'une réserve, videz sa case PU HT.</p>
   </div>
 </div>
 <div class="attente" id="attente"><div class="rond"></div><div id="attente-msg"></div></div>
@@ -359,6 +378,7 @@ import * as PLANS from './plans.js?v=1';
 import * as RAP from './rapport.js?v=18';
 import * as PHOTOS from './photos.js?v=1';
 import * as DASH from './dashboard.js?v=12';
+import * as PRIX from './prix.js?v=1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -730,7 +750,7 @@ function ligneHtml(l, i, B, P) {
     '<td><select data-c="choix">' + (l.choix ? '<option value="' + esc(l.choix) + '" selected>' + esc(l.choix) + '</option>' : '<option value="">— ? —</option>') + '</select></td>' +
     '<td>' + (a ? esc(a.des) : '⚠ Non classé') + viaObs(l) + suggObs(l, B) + (l.choix !== l.auto && l.choix ? ' <span class="badge orange">code forcé</span>' : '') + '</td>' +
     '<td>' + esc(a && a.presta ? a.presta : '') + '</td>' +
-    '<td class="num"><input type="number" min="0" step="1" data-c="qte" value="' + esc(l.qte) + '"></td>' +
+    '<td class="num"><input type="number" min="0" step="any" data-c="qte" value="' + esc(l.qte) + '"></td>' +
     '<td class="num"><input type="number" min="0" step="0.01" data-c="puForce" class="' + (a && puB === null && (l.puForce === null || l.puForce === '') ? 'vide-pu' : '') + '" value="' + (l.puForce === null || l.puForce === undefined ? '' : esc(l.puForce)) + '" placeholder="' + (puB === null ? 'à saisir' : puB.toFixed(2)) + '"></td>' +
     '<td class="num">' + L.euros(mt) + '</td></tr>';
 }
@@ -842,6 +862,63 @@ $('modale-sauver').addEventListener('click', async () => {
   await tache('Enregistrement…', () => FB.ecrire(ops));
   toast(ops.length + ' ligne(s) enregistrée(s).');
   $('modale').classList.remove('ouverte'); MOD = null;
+});
+
+/* ---------- Import de prix hors BPU (devis prestataire) ---------- */
+let IP = null;
+$('modale-prix').addEventListener('click', () => {
+  if (!MOD) return;
+  IP = null; $('ip-fichier').value = ''; $('ip-ok').disabled = true;
+  const c = L.nombre(param().coef) || 1;
+  $('ip-coef-lib').textContent = 'Appliquer le coefficient de refacturation (× ' + String(c).replace('.', ',') + ')';
+  $('ip-coef').disabled = c === 1;
+  $('ip-sous').textContent = MOD.salon + ' · devis d\'un prestataire (PDF, Excel ou CSV) : une ligne par réserve, n° de réserve en premier, puis désignation, PU HT et quantité.';
+  $('ip-corps').innerHTML = '<tr><td colspan="6" class="aide" style="padding:18px">Choisissez un fichier.</td></tr>';
+  $('ip-modale').classList.add('ouverte');
+});
+$('ip-fermer').addEventListener('click', () => { $('ip-modale').classList.remove('ouverte'); IP = null; });
+$('ip-fichier').addEventListener('change', async () => {
+  const f = $('ip-fichier').files[0]; if (!f) return;
+  const r = await tache('Lecture du fichier…', () => PRIX.lire(f, OUT.sheetjs));
+  if (!r) { $('ip-fichier').value = ''; return; }
+  IP = { lignes: r, fichier: f.name };
+  apercuPrix();
+});
+['ip-qte', 'ip-zero', 'ip-coef'].forEach(id => $(id).addEventListener('change', () => { if (IP) apercuPrix(); }));
+// Ce que l'import changerait, réserve par réserve
+function planPrix() {
+  const B = bpuParCode(), P = param(), coef = $('ip-coef').checked ? (L.nombre(P.coef) || 1) : 1;
+  const idx = new Map(MOD.lignes.map((l, i) => [String(l.num), i]));
+  return IP.lignes.map(x => {
+    const i = idx.get(String(x.num)), l = i === undefined ? null : MOD.lignes[i];
+    const a = l ? B[l.choix] : null;
+    const puB = a && L.nombre(a.pu) !== null ? L.arrondi(L.nombre(a.pu) * (L.nombre(P.coef) || 1)) : null;
+    let pu = x.pu === null ? ($('ip-zero').checked ? 0 : null) : L.arrondi(x.pu * coef);
+    const qte = $('ip-qte').checked && x.qte !== null ? x.qte : null;
+    let etat, ok = false;
+    if (!l) etat = '<span class="badge alerte">Pas dans ce devis</span>';
+    else if (pu === null && qte === null) etat = '<span class="aide">Sans prix : inchangé</span>';
+    else { ok = true; etat = !a ? '<span class="badge orange" title="Le prix est gardé mais ne compte qu\'une fois un code BPU choisi">Sans code BPU</span>' : (pu === null ? '<span class="badge">Quantité seule</span>' : '<span class="badge">Prix appliqué</span>'); }
+    return { x, i, l, puB, pu, qte, ok, etat };
+  });
+}
+function apercuPrix() {
+  const pl = planPrix();
+  const nOk = pl.filter(p => p.ok).length, nHors = pl.filter(p => !p.l).length;
+  const vus = new Set(pl.filter(p => p.l).map(p => String(p.x.num)));
+  const nAbs = MOD.lignes.filter(l => !vus.has(String(l.num))).length;
+  $('ip-sous').textContent = IP.fichier + ' · ' + pl.length + ' ligne(s) lue(s) · ' + nOk + ' à appliquer' + (nHors ? ' · ' + nHors + ' absente(s) de ce devis' : '') + (nAbs ? ' · ' + nAbs + ' réserve(s) du devis absente(s) du fichier (prix inchangé)' : '');
+  const eu = v => v === null || v === undefined ? '' : L.euros(v);
+  $('ip-corps').innerHTML = pl.map(p => '<tr' + (p.l ? '' : ' class="ko"') + '><td>' + esc(p.x.num) + '</td><td>' + esc(p.l ? p.l.constat : p.x.des) + '</td><td class="num">' + eu(p.puB) + '</td><td class="num"' + (p.ok && p.pu !== null && p.puB !== null && p.pu !== p.puB ? ' style="font-weight:700"' : '') + '>' + (p.x.pu === null && p.pu === null ? '–' : eu(p.pu)) + '</td><td class="num">' + (p.qte === null ? '' : esc(String(p.qte).replace('.', ','))) + '</td><td>' + p.etat + '</td></tr>').join('');
+  $('ip-ok').disabled = !nOk;
+}
+$('ip-ok').addEventListener('click', () => {
+  if (!IP || !MOD) return;
+  let n = 0;
+  planPrix().filter(p => p.ok).forEach(p => { if (p.pu !== null) p.l.puForce = p.pu; if (p.qte !== null) p.l.qte = p.qte; n++; });
+  $('ip-modale').classList.remove('ouverte'); IP = null;
+  dessinerModale();
+  toast(n + ' réserve(s) mise(s) à jour depuis le devis prestataire : vérifiez puis cliquez sur « Enregistrer ».');
 });
 
 /* ---------- Édition de rapport ---------- */
