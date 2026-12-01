@@ -320,7 +320,7 @@
         <th style="width:180px" data-tri="obs"><span class="tri">Observations<i></i></span><input class="filtre-col" data-f="obs" placeholder="filtrer"></th>
         <th style="width:100px" data-tri="code"><span class="tri">Code<i></i></span><input class="filtre-col" data-f="code" placeholder="filtrer" list="liste-codes"><datalist id="liste-codes"></datalist></th>
         <th style="" data-tri="des"><span class="tri">Désignation<i></i></span><input class="filtre-col" data-f="des" placeholder="filtrer"></th>
-        <th style="width:110px" data-tri="presta"><span class="tri">Prestataire<i></i></span><select class="filtre-col" data-f="presta"></select></th>
+        <th style="width:110px" data-tri="presta" title="Entreprise affectée à la réserve dans BatiScript"><span class="tri">Prestataire<i></i></span><select class="filtre-col" data-f="presta"></select></th>
         <th class="num" style="width:76px" data-tri="qte"><span class="tri">Qté<i></i></span><input class="filtre-col" data-f="qte" placeholder="="></th>
         <th class="num" style="width:100px" data-tri="pu"><span class="tri">PU HT<i></i></span><input class="filtre-col" data-f="pu" placeholder="filtrer"></th>
         <th class="num" style="width:100px" data-tri="mt"><span class="tri">Montant HT<i></i></span><input class="filtre-col" data-f="mt" placeholder="filtrer"></th>
@@ -374,7 +374,7 @@ const CONFIG = {
 /* ========================== */
 
 import * as FB from './fb.js?v=9';
-import * as L from './logic.js?v=5';
+import * as L from './logic.js?v=6';
 import * as OUT from './sortie.js?v=9';
 import * as PLANS from './plans.js?v=1';
 import * as RAP from './rapport.js?v=19';
@@ -680,7 +680,7 @@ function remplirFiltres() {
   const plans = [...new Set(MOD.lignes.map(l => l.plan || ''))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
   const emps = [...new Set(MOD.lignes.map(l => l.emp || ''))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true }));
   const B = bpuParCode(), codes = [...new Set(MOD.lignes.map(l => l.choix).filter(Boolean))].sort();
-  const prestas = [...new Set(MOD.lignes.map(l => (B[l.choix] && B[l.choix].presta) || ''))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const prestas = [...new Set(MOD.lignes.map(l => l.entr || ''))].sort((a, b) => a.localeCompare(b, 'fr'));
   $('liste-codes').innerHTML = codes.map(c => '<option value="' + esc(c) + '">' + esc(B[c] ? B[c].des : '') + '</option>').join('') + '<option value="Non classé"></option>';
   FILTRES().forEach(f => {
     if (f.dataset.f === 'plan') f.innerHTML = opt('', 'tous') + plans.map(p => p ? opt(p, p) : opt('__vide', '(sans hall)')).join('');
@@ -698,7 +698,7 @@ function garde(l, F, B, P) {
   for (const k in F) {
     if (k === 'plan') { if ((l.plan || '') !== (F.plan === '__vide' ? '' : F.plan)) return false; }
     else if (k === 'emp') { if ((l.emp || '') !== (F.emp === '__vide' ? '' : F.emp)) return false; }
-    else if (k === 'presta') { if (((a && a.presta) || '') !== (F.presta === '__vide' ? '' : F.presta)) return false; }
+    else if (k === 'presta') { if ((l.entr || '') !== (F.presta === '__vide' ? '' : F.presta)) return false; }
     else if (L.norm(txt[k]).indexOf(F[k]) < 0) return false;
   }
   return true;
@@ -754,7 +754,7 @@ function ligneHtml(l, i, B, P) {
   return '<tr data-i="' + i + '" class="' + (a ? '' : 'ko') + '"><td style="white-space:nowrap">' + esc(l.num) + lienBs(l.num) + '</td><td>' + esc(l.plan) + '</td><td>' + esc(l.emp) + '</td><td>' + esc(l.constat) + '</td><td>' + esc(l.obs) + '</td>' +
     '<td><select data-c="choix">' + (l.choix ? '<option value="' + esc(l.choix) + '" selected>' + esc(l.choix) + '</option>' : '<option value="">— ? —</option>') + '</select></td>' +
     '<td>' + (a ? esc(a.des) : '⚠ Non classé') + viaObs(l) + suggObs(l, B) + (l.choix !== l.auto && l.choix ? ' <span class="badge orange">code forcé</span>' : '') + '</td>' +
-    '<td>' + esc(a && a.presta ? a.presta : '') + '</td>' +
+    '<td>' + esc(l.entr || '') + '</td>' +
     '<td class="num"><input type="number" min="0" step="any" data-c="qte" value="' + esc(l.qte) + '"></td>' +
     '<td class="num"><input type="number" min="0" step="0.01" data-c="puForce" class="' + (a && puB === null && (l.puForce === null || l.puForce === '') ? 'vide-pu' : '') + '" value="' + (l.puForce === null || l.puForce === undefined ? '' : esc(l.puForce)) + '" placeholder="' + (puB === null ? 'à saisir' : puB.toFixed(2)) + '"></td>' +
     '<td class="num">' + L.euros(mt) + '</td></tr>';
@@ -799,7 +799,7 @@ function cleTri(l, k, B, P) {
     case 'mt': return montant(l, B, P);
     case 'code': return l.choix || null;
     case 'des': return a ? a.des : null;
-    case 'presta': return a && a.presta ? a.presta : null;
+    case 'presta': return l.entr || null;
     default: return l[k] || null;
   }
 }

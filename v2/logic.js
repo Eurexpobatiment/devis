@@ -73,7 +73,7 @@ export function ligne(r, mots, bpu, p, o) {
   let pu = null;
   if (code && a) pu = puForce !== null ? puForce : (puBpu === null ? null : puBpu * (nombre(p.coef) || 1));
   return {
-    num: r.num, salon: r.ev, lot: r.lot, constat: r.int, obs: r.obs, plan: r.plan, emp: r.emp || '', etat: r.etat, cre: r.cre,
+    num: r.num, salon: r.ev, lot: r.lot, constat: r.int, obs: r.obs, plan: r.plan, emp: r.emp || '', entr: r.entr || '', etat: r.etat, cre: r.cre,
     auto, via, sugg, force, code: a ? code : (code ? code : ''), connu: !!a,
     des: a ? a.des : '', unite: a ? a.unite : '', qte, puForce, pu,
     mt: pu === null || !a ? null : qte * pu
