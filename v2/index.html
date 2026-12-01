@@ -71,6 +71,10 @@
   .boite .tableau { max-height: none; flex: 1; border: 1px solid var(--ligne); }
   .filtre-col { display: block; width: 100%; margin-top: 5px; font: 400 12px Lato, Arial, sans-serif; color: var(--encre); border: 0; border-radius: 4px; padding: 4px 5px; background: var(--blanc); }
   .filtre-col.actif { background: var(--jaune); }
+  .total-filtre { margin-left: auto; margin-right: 14px; border: 1.5px solid var(--ligne); border-left: 6px solid var(--vert); border-radius: 10px; padding: 7px 14px; text-align: right; line-height: 1.25; }
+  .total-filtre .lib { font-size: 12px; color: var(--gris); } .total-filtre .val { font: 700 20px Poppins, Arial, sans-serif; color: var(--vert-fonce); }
+  .total-filtre.actif { background: var(--jaune); border-color: var(--orange); border-left-color: var(--orange); }
+  #modale-pied td { position: sticky; bottom: 0; background: var(--vert-fonce); color: var(--blanc); font-weight: 700; padding: 8px 10px; }
   #modale-tete th { position: sticky; } #modale-corps td { overflow-wrap: anywhere; }
   .poignee { position: absolute; top: 0; right: 0; width: 8px; height: 100%; cursor: col-resize; }
   .poignee:hover, .poignee.tire { background: rgba(255,255,255,.35); border-right: 2px solid var(--orange); }
@@ -303,6 +307,7 @@
   <div class="boite">
     <div class="barre" style="margin:0">
       <div><h2 id="modale-titre"></h2><p class="aide" id="modale-sous"></p></div>
+      <div class="total-filtre" id="modale-total"></div>
       <div class="actions"><button class="btn plein" id="modale-sauver">Enregistrer</button><button class="btn" id="modale-fermer">Fermer</button></div>
     </div>
     <div class="tableau"><table>
@@ -318,6 +323,7 @@
         <th class="num" style="width:100px" data-tri="mt"><span class="tri">Montant HT<i></i></span><input class="filtre-col" data-f="mt" placeholder="filtrer"></th>
       </tr></thead>
       <tbody id="modale-corps"></tbody>
+      <tfoot id="modale-pied"></tfoot>
     </table></div>
     <p class="aide">Filtres : sous chaque en-tête (texte contenu, sans tenir compte des majuscules ni des accents) ; <span class="lien" id="filtres-raz">effacer les filtres</span>. Largeur : faites glisser le bord droit d'un en-tête. Tri : cliquez sur le nom d'une colonne (▲ croissant, ▼ décroissant, 3e clic = ordre du devis). PU vide = prix du BPU. Un prix saisi ici ne concerne que cette réserve et prime sur le BPU ; il est conservé aux prochaines synchronisations, comme le code forcé et la quantité.</p>
   </div>
@@ -690,6 +696,12 @@ function majSousTitre() {
   const r = regDe(MOD.salon) || {};
   $('modale-sous').textContent = (r.num || 'Devis') + ' · ' + MOD.lignes.length + ' réserve(s) · ' + L.euros(L.arrondi(ht)) + ' HT' +
     (filtre ? ' — filtre : ' + nF + ' réserve(s) · ' + L.euros(L.arrondi(htF)) + ' HT' : '');
+  // Total bien visible : en-tête (encadré) et ligne de total en bas du tableau
+  const n = filtre ? nF : MOD.lignes.length, t = L.euros(L.arrondi(filtre ? htF : ht)) + ' HT';
+  const bloc = $('modale-total');
+  bloc.classList.toggle('actif', filtre);
+  bloc.innerHTML = '<div class="lib">' + (filtre ? 'Total filtré · ' + n + ' réserve' + (n > 1 ? 's' : '') + ' sur ' + MOD.lignes.length : 'Total du devis · ' + n + ' réserve' + (n > 1 ? 's' : '')) + '</div><div class="val">' + esc(t) + '</div>';
+  $('modale-pied').innerHTML = '<tr><td colspan="8">' + (filtre ? 'Total des ' + n + ' réserve' + (n > 1 ? 's' : '') + ' filtrée' + (n > 1 ? 's' : '') : 'Total du devis') + '</td><td class="num">' + esc(t) + '</td></tr>';
 }
 function puDe(l, B, P) {
   const a = B[l.choix]; if (!a) return null;
