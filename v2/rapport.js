@@ -1,7 +1,7 @@
 /* Devis réserves – Eurexpo · édition de rapport : toutes les réserves de la dernière synchronisation,
  * filtrées (événement, hall, zone, lot, état, entreprise, article BPU, dates, texte), regroupées, puis sorties en PDF ou Excel. */
 import * as L from './logic.js?v=5';
-import * as OUT from './sortie.js?v=9';
+import * as OUT from './sortie.js?v=10';
 
 const C = OUT.C;
 const cmpTxt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { numeric: true, sensitivity: 'base' });
@@ -38,6 +38,7 @@ export const COLS = [
   { k: 'unite', lib: 'Unité', w: 34, xl: 7, al: 'center' },
   { k: 'qte', lib: 'Qté', w: 26, xl: 6, al: 'center' },
   { k: 'pu', lib: 'PU HT', w: 52, xl: 12, al: 'right', eur: true },
+  { k: 'rem', lib: 'Remise %', w: 40, xl: 10, al: 'center' },   // vide dans l'appli : à saisir dans l'Excel, le montant HT se recalcule
   { k: 'mt', lib: 'Montant HT', w: 60, xl: 14, al: 'right', eur: true }
 ];
 export const COLS_DEF = ['num', 'ev', 'plan', 'emp', 'lot', 'constat', 'obs', 'etat', 'des', 'qte', 'mt'];
@@ -342,6 +343,7 @@ export function texte(l, c) {
   if (c.k === 'des') return l.connu ? (l.des || '') : 'Non classé';
   if (c.k === 'code') return l.connu ? l.code : '';
   if (c.k === 'qte') return String(l.qte).replace('.', ',');
+  if (c.k === 'rem') return '';
   if (c.eur) return l[c.k] === null || l[c.k] === undefined ? '' : L.euros(l[c.k]);
   return String(l[c.k] == null ? '' : l[c.k]);
 }
@@ -582,10 +584,16 @@ export async function excel(R) {
 
   ws.getCell('A1').value = R.titre; ws.getCell('A1').font = F({ size: 18, bold: true, color: { argb: argb(C.fonce) } });
   ws.getRow(1).height = 28;
-  ws.getCell('A2').value = 'Réserves BatiScript · ' + bilan(R) + ' · édité le ' + new Date().toLocaleDateString('fr-FR'); ws.getCell('A2').font = F({ size: 10 });
+  // Montant HT en formule (Qté × PU HT × (1 − remise)) : il suit les prix, quantités et remises saisis dans le classeur
+  const iQ = R.cols.findIndex(c => c.k === 'qte'), iP = R.cols.findIndex(c => c.k === 'pu'), iR = R.cols.findIndex(c => c.k === 'rem');
+  const iMt = R.cols.findIndex(c => c.k === 'mt');
+  const formules = iMt >= 0 && (iR >= 0 || (iQ >= 0 && iP >= 0));
+  const nbRes = R.n + ' réserve' + (R.n > 1 ? 's' : '');
+  ws.getCell('A2').value = 'Réserves BatiScript · ' + (formules ? nbRes : bilan(R)) + ' · édité le ' + new Date().toLocaleDateString('fr-FR'); ws.getCell('A2').font = F({ size: 10 });
   let r = 3;
   (R.filtres.length ? R.filtres : ['Toutes les réserves (aucun filtre).']).forEach(t => { ws.getCell('A' + r).value = t; ws.getCell('A' + r).font = F({ size: 8.5 }); r++; });
   if (R.source) { ws.getCell('A' + r).value = 'Source : ' + R.source; ws.getCell('A' + r).font = F({ size: 7.5, italic: true }); r++; }
+  if (iR >= 0) { ws.getCell('A' + r).value = 'Remise % : saisissez la remise de chaque ligne (10 pour 10 %)' + (iMt >= 0 ? ' ; le montant HT et les totaux se recalculent.' : '.'); ws.getCell('A' + r).font = F({ size: 7.5, italic: true, color: { argb: argb(C.fonce) } }); r++; }
   const largeur = R.cols.reduce((n, c) => n + c.xl, 0) * 7.2, lw = 140;
   let x = 0, col = 0; while (col < nb && x + R.cols[col].xl * 7.2 < largeur - lw - 6) { x += R.cols[col].xl * 7.2; col++; }
   if (nb > 3) ws.addImage(wb.addImage({ base64: logo, extension: 'png' }), { tl: { col: Math.min(col + 0.2, nb - 0.5), row: 0.15 }, ext: { width: lw, height: lw * dim.h / dim.w } });
@@ -595,13 +603,13 @@ export async function excel(R) {
   th.values = R.cols.map(c => c.lib); th.height = 24;
   th.eachCell(c => { c.fill = fond(C.fonce); c.font = F({ bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
   r = hr; let k = 0;
-  const iMt = R.cols.findIndex(c => c.k === 'mt');
+  const cel = (i, y) => colXl(i + 1) + y, plages = [];
   R.groupes.forEach(G => {
     if (R.groupeLib) {
       r++; k = 0;
       if (nb > 1) ws.mergeCells('A' + r + ':' + der + r);
       const c = ws.getCell('A' + r);
-      c.value = titreGroupe(R, G); c.fill = fond('#E6F6F2'); c.font = F({ bold: true, color: { argb: argb(C.fonce) } });
+      c.value = formules ? (G.nom || '—') + '  ·  ' + G.n + ' réserve' + (G.n > 1 ? 's' : '') : titreGroupe(R, G); c.fill = fond('#E6F6F2'); c.font = F({ bold: true, color: { argb: argb(C.fonce) } });
       c.alignment = { vertical: 'middle' }; ws.getRow(r).height = 17;
     }
     G.lignes.forEach(l => {
@@ -610,21 +618,29 @@ export async function excel(R) {
       row.values = R.cols.map(c => {
         if (c.k === 'num') { const n = Number(l.num); return isNaN(n) || l.num === '' ? l.num : n; }
         if (c.k === 'qte') return l.qte;
+        if (c.k === 'rem') return null;
+        if (c.k === 'mt' && formules) {
+          const rem = iR >= 0 ? '*(1-' + cel(iR, r) + ')' : '', mt = l.mt === null || l.mt === undefined ? '' : L.arrondi(l.mt);
+          if (iQ >= 0 && iP >= 0) { const f = { formula: 'IF(' + cel(iP, r) + '="","",ROUND(' + cel(iQ, r) + '*' + cel(iP, r) + rem + ',2))' }; if (mt !== '') f.result = mt; return f; }
+          return mt === '' ? null : { formula: 'ROUND(' + mt + rem + ',2)', result: mt };
+        }
         if (c.eur) return l[c.k] === null || l[c.k] === undefined ? null : L.arrondi(l[c.k]);
         return texte(l, c);
       });
       let h = 1;
       R.cols.forEach((c, i) => {
-        const cel = row.getCell(i + 1);
-        cel.font = c.k === 'des' && !l.connu ? F({ bold: true, color: { argb: argb(C.alerte) } }) : F();
-        cel.border = { bottom: trait };
-        cel.alignment = { vertical: 'middle', wrapText: true, horizontal: c.al || 'left' };
-        if (c.eur) cel.numFmt = EUR;
-        if (k % 2 === 0) cel.fill = fond(C.clair);
-        if (!c.eur && typeof cel.value === 'string') h = Math.max(h, hauteur(cel.value, c.xl));
+        const x = row.getCell(i + 1);
+        x.font = c.k === 'des' && !l.connu ? F({ bold: true, color: { argb: argb(C.alerte) } }) : F();
+        x.border = { bottom: trait };
+        x.alignment = { vertical: 'middle', wrapText: true, horizontal: c.al || 'left' };
+        if (c.eur) x.numFmt = EUR;
+        if (c.k === 'rem') x.numFmt = '0%';
+        if (k % 2 === 0) x.fill = fond(C.clair);
+        if (!c.eur && typeof x.value === 'string') h = Math.max(h, hauteur(x.value, c.xl));
       });
       row.height = Math.max(16, 3 + 11.5 * h);
     });
+    plages.push(G.lignes.length ? [r - G.lignes.length + 1, r] : null);
   });
   const fin = r;
   if (!R.groupeLib && fin > hr) ws.autoFilter = 'A' + hr + ':' + der + fin;
@@ -650,7 +666,9 @@ export async function excel(R) {
     h.eachCell(c => { c.fill = fond(C.fonce); c.font = F({ bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = { horizontal: 'center' }; });
     let y = 3;
     R.groupes.forEach((G, i) => {
-      y++; const row = rc.getRow(y); row.values = [G.nom || '—', G.n].concat(R.avecMt ? [G.ht] : []);
+      const pl = plages[i], cm = colXl(iMt + 1);
+      const ht = formules && pl ? { formula: 'SUM(Rapport!' + cm + pl[0] + ':' + cm + pl[1] + ')', result: G.ht } : G.ht;
+      y++; const row = rc.getRow(y); row.values = [G.nom || '—', G.n].concat(R.avecMt ? [ht] : []);
       row.eachCell(c => { c.font = F(); c.border = { bottom: trait }; if (i % 2) c.fill = fond(C.clair); });
       row.getCell(2).alignment = { horizontal: 'center' }; if (R.avecMt) row.getCell(3).numFmt = EUR;
     });
