@@ -364,8 +364,6 @@ const CONFIG = {
     messagingSenderId: '408022301135',
     appId: '1:408022301135:web:69dee0a5fb479154657aba'
   },
-  // Script Google de l'appli devis (relais BatiScript : fonction apiReservesFirebase)
-  relais: 'https://script.google.com/macros/s/AKfycbwvBy70FEari6Hd1InA4Agxcdx2JhDCQejMCgnvkhTHD-EQxnBu3T7D40UuDFxiUV7vOw/exec',
   // Fonction Firebase « relais-batiscript » (remplace le script Google ; dossier functions/relais-batiscript du dépôt)
   relaisFb: 'https://europe-west9-equipe-batiment.cloudfunctions.net/relais-batiscript',
   // BatiScript web, chantier « EDL eurexpo » : adresse de base des plans (lien à côté du n° de réserve, onglet Édition de rapport)
@@ -517,24 +515,14 @@ async function appliquerImport(entetes, lignes, source) {
 async function synchroniser() {
   const msg = await tache('Lecture des réserves dans BatiScript… (quelques secondes)', async () => {
     const tok = await FB.jeton();
-    let d = null;
-    // 1) fonction Firebase (compte Bâtiment + App Check vérifiés côté serveur)
+    // Fonction Firebase « relais-batiscript » (compte Bâtiment + App Check vérifiés côté serveur)
+    let d;
     try {
       const h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok };
       const ac = await FB.jetonAppCheck(); if (ac) h['X-Firebase-AppCheck'] = ac;
       const rep = await fetch(CONFIG.relaisFb, { method: 'POST', headers: h, body: '{}' });
-      if (rep.status !== 404) d = await rep.json();
-      if (d && !d.ok) { console.warn('Relais Firebase BatiScript :', d.err); d = null; } // en cas d'échec : ancien relais
-    } catch (e) { d = null; }
-    // 2) secours : l'ancien relais (script Google), le temps de la transition
-    if (!d) {
-      let rep;
-      try {
-        rep = await fetch(CONFIG.relais, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ fn: 'apiReservesFirebase', args: [tok] }) });
-      } catch (e) { throw new Error('BatiScript ne répond pas (connexion ?). Vous pouvez passer par « Import manuel ».'); }
-      d = await rep.json().catch(() => { throw new Error('Réponse illisible du script Google.'); });
-    }
+      d = await rep.json();
+    } catch (e) { throw new Error('BatiScript ne répond pas (connexion ?). Vous pouvez passer par « Import manuel ».'); }
     if (!d.ok) throw new Error('BatiScript : ' + d.err);
     return appliquerImport(d.res.entetes, d.res.lignes, 'API BatiScript (synchronisé le ' + d.res.quand + ')');
   });
