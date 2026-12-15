@@ -1,8 +1,8 @@
 /* Devis réserves – Eurexpo · tableau de bord : état de toutes les réserves de la dernière synchronisation,
  * en graphiques, filtrables (événement, entreprise, lot, hall, état, dates). Sans dépendance : barres en HTML. */
 import * as L from './logic.js?v=5';
-import * as RAP from './rapport.js?v=21';
-import * as OUT from './sortie.js?v=11';
+import * as RAP from './rapport.js?v=22';
+import * as OUT from './sortie.js?v=12';
 import * as PRES from './presentation.js?v=2';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

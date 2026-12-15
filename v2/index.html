@@ -30,6 +30,7 @@
   .aide.repli { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
   .aide-bascule { background: none; border: 0; padding: 0; margin: 2px 0 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--vert-fonce); cursor: pointer; text-decoration: underline; }
   .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .actions .en-devis { font-size: 13px; display: flex; align-items: center; gap: 6px; margin-right: 6px; cursor: pointer; }
   .btn { font: 700 13.5px Poppins, Arial, sans-serif; border: 1.5px solid var(--vert-fonce); background: var(--blanc); color: var(--vert-fonce); border-radius: 8px; padding: 9px 16px; cursor: pointer; white-space: nowrap; }
   .btn:hover { background: #E6F6F2; } .btn.plein { background: var(--vert); border-color: var(--vert); color: var(--blanc); }
   .btn.plein:hover { background: #009579; } .btn.petit { padding: 6px 11px; font-size: 12.5px; }
@@ -200,7 +201,7 @@
     <div id="bandeau-reprise"></div>
     <div class="barre">
       <div><h2>Devis par salon</h2><p class="aide" id="dernier-import"></p></div>
-      <div class="actions"><button class="btn plein" id="synchro">⟳ Synchroniser BatiScript</button></div>
+      <div class="actions"><label class="coche en-devis" title="Devis en anglais (PDF et Excel) : intitulés, totaux, page de garde… Le constat, les observations, les zones et les désignations sont traduits automatiquement par le traducteur intégré à Chrome, sur l'ordinateur (la 1re fois, Chrome télécharge le modèle français → anglais). Le nom du salon reste tel quel. Le fichier porte « - EN » à la fin de son nom."><input type="checkbox" class="d-en"> Version anglaise (EN)</label><button class="btn plein" id="synchro">⟳ Synchroniser BatiScript</button></div>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="cartes" id="cartes"></div>
@@ -209,7 +210,7 @@
   <section id="vue-historique" class="vue">
     <div class="barre">
       <div><h2>Historique des devis</h2><p class="aide">Devis envoyés, et anciens devis dont les réserves ne sont plus dans l'import. Le PDF reste téléchargeable.</p></div>
-      <div class="actions"><input class="recherche" id="filtre-histo" placeholder="Rechercher (salon, n°)…"></div>
+      <div class="actions"><label class="coche en-devis" title="Devis en anglais (PDF et Excel) : intitulés, totaux, page de garde… Le constat, les observations, les zones et les désignations sont traduits automatiquement par le traducteur intégré à Chrome, sur l'ordinateur (la 1re fois, Chrome télécharge le modèle français → anglais). Le nom du salon reste tel quel. Le fichier porte « - EN » à la fin de son nom."><input type="checkbox" class="d-en"> Version anglaise (EN)</label><input class="recherche" id="filtre-histo" placeholder="Rechercher (salon, n°)…"></div>
     </div>
     <div class="tableau"><table>
       <thead><tr><th style="width:120px">N° devis</th><th>Salon</th><th style="width:100px">Date devis</th><th style="width:150px">Statut</th><th class="num" style="width:110px">Total HT</th><th class="num" style="width:110px">Total TTC</th><th style="width:280px"></th></tr></thead>
@@ -375,10 +376,10 @@ const CONFIG = {
 
 import * as FB from './fb.js?v=9';
 import * as L from './logic.js?v=6';
-import * as OUT from './sortie.js?v=11';
+import * as OUT from './sortie.js?v=12';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=21';
-import * as TRAD from './traduction.js?v=1';
+import * as RAP from './rapport.js?v=22';
+import * as TRAD from './traduction.js?v=2';
 import * as PHOTOS from './photos.js?v=1';
 import * as DASH from './dashboard.js?v=13';
 import * as PRIX from './prix.js?v=1';
@@ -582,15 +583,38 @@ async function reprendre(fichier) {
 }
 
 /* ---------- Actions sur les devis ---------- */
+// Case « Version anglaise » des devis (onglets Devis et Historique, cochée ou non pour les deux), gardée dans ce navigateur
+const DEVIS_EN = () => document.querySelector('.d-en').checked;
+(() => {
+  let v = false; try { v = localStorage.getItem('devis-en') === '1'; } catch (e) {}
+  document.querySelectorAll('.d-en').forEach(c => { c.checked = v; c.addEventListener('change', () => {
+    document.querySelectorAll('.d-en').forEach(x => { x.checked = c.checked; });
+    try { localStorage.setItem('devis-en', c.checked ? '1' : '0'); } catch (e) {}
+  }); });
+})();
 async function sortir(d, type, plans) {
   if (!d) return;
+  // version anglaise : le traducteur s'ouvre tout de suite, dans le clic (le 1er téléchargement du modèle en a besoin)
+  const en = DEVIS_EN(), traducteur = en ? TRAD.ouvrir(attendre) : null;
+  let msgEn = '';
   try {
-    const r = await OUT.enregistrer(OUT.nomFichier(d, type === 'pdf' ? 'pdf' : 'xlsx'),
+    const r = await OUT.enregistrer(OUT.nomFichier(en ? Object.assign({}, d, { en: true }) : d, type === 'pdf' ? 'pdf' : 'xlsx'),
       type === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      () => { const f = type === 'pdf' ? OUT.pdf : OUT.excel; return plans ? avecPlans(d, type).then(f) : f(d); },
+      async () => {
+        const f = type === 'pdf' ? OUT.pdf : OUT.excel;
+        let x = plans ? await avecPlans(d, type) : d;
+        if (en) {
+          attendre('Traduction en anglais…');
+          const t = await TRAD.traduireDevis(x, traducteur, attendre); x = t.d;
+          if (!t.machine && t.restes) msgEn = 'Version anglaise : traduction automatique indisponible dans ce navigateur (il faut Chrome à jour sur ordinateur) ; les intitulés sont en anglais, les textes des réserves sont restés en français.';
+          else if (t.restes) msgEn = 'Version anglaise : ' + t.restes + ' texte(s) non traduit(s), laissé(s) en français.';
+          attendre(type === 'pdf' ? 'Fabrication du PDF…' : 'Fabrication du fichier Excel…');
+        }
+        return f(x);
+      },
       () => attendre(type === 'pdf' ? 'Fabrication du PDF…' : 'Fabrication du fichier Excel…'));
     if (r === 'annule') return;
-    if (d._plansMsg) toast((r === 'enregistre' ? 'Fichier enregistré. ' : '') + d._plansMsg, true);
+    if (d._plansMsg || msgEn) toast((r === 'enregistre' ? 'Fichier enregistré. ' : '') + [d._plansMsg, msgEn].filter(Boolean).join(' '), true);
     else if (r === 'enregistre') toast('Fichier enregistré.');
   } catch (e) { toast(e && e.message ? e.message : String(e), true); } finally { fini(); delete d.plans; delete d._plansMsg; }
 }

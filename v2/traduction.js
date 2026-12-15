@@ -5,7 +5,7 @@
  * La 1re fois, le navigateur télécharge le modèle français → anglais ; ensuite tout est immédiat.
  * Un petit glossaire passe avant (états BatiScript, oui/non, unités…), et les traductions déjà faites sont gardées
  * dans le navigateur (localStorage) pour aller plus vite la fois suivante. L'événement et l'entreprise restent tels quels. */
-import * as RAP from './rapport.js?v=21';
+import * as RAP from './rapport.js?v=22';
 import * as L from './logic.js?v=5';
 
 const cle = t => L.norm(t).replace(/\s+/g, ' ').trim();
@@ -43,17 +43,9 @@ export function ouvrir(suivi) {
   } catch (e) { console.warn('Traducteur indisponible :', e); return Promise.resolve(null); }
 }
 
-/* Passe le rapport R (déjà prêt : groupes, photos, plans) en anglais. Les lignes sont copiées : celles de l'écran ne bougent pas.
- * Renvoie { machine: traduction automatique faite, restes: nombre de textes laissés en français } */
-export async function traduire(R, traducteur, suivi) {
+/* Traduit une liste de textes (glossaire, puis mémoire, puis traducteur du navigateur). Renvoie { tr, restes, machine } */
+async function dictionnaire(textes, traducteur, suivi) {
   const T = await traducteur;
-  const champs = ['constat', 'obs', 'emp', 'plan', 'lot', 'etat', 'des', 'fact'];
-  const textes = new Set(), ajoute = s => { s = String(s == null ? '' : s).trim(); if (s) textes.add(s); };
-  R.groupes.forEach(G => { ajoute(G.nom); G.lignes.forEach(l => champs.forEach(k => ajoute(l[k]))); });
-  (R.plans || []).forEach(P => ajoute(P.nom));
-  ajoute(R.titre); ajoute(R.sous);
-  RAP.DIMS.forEach(d => { if (d.vide) ajoute(d.vide); const s = R.F && R.F.sel[d.k]; if (s && RAP.DIMS_TEXTE.indexOf(d.k) >= 0) s.forEach(ajoute); });
-
   const cache = lireCache(), out = new Map(), aFaire = [];
   textes.forEach(s => {
     const g = GLOSS.get(cle(s));
@@ -70,6 +62,34 @@ export async function traduire(R, traducteur, suivi) {
     garderCache(cache);
   } else { aFaire.forEach(s => out.set(s, s)); restes = aFaire.length; }
   const tr = s => { const k = String(s == null ? '' : s).trim(); return k && out.has(k) ? out.get(k) : s; };
+  return { tr, restes, machine: !!T || !aFaire.length };
+}
+const collecteur = () => { const textes = new Set(); return { textes, ajoute: s => { s = String(s == null ? '' : s).trim(); if (s) textes.add(s); } }; };
+
+/* Devis en anglais : copie du devis d (celui de l'écran ne bouge pas), avec constat, observations, zones et désignations
+ * traduits ; le nom du salon et les numéros restent tels quels. Renvoie { d, restes, machine } */
+export async function traduireDevis(d, traducteur, suivi) {
+  const champs = ['constat', 'obs', 'plan', 'des'], { textes, ajoute } = collecteur();
+  (d.lignes || []).forEach(l => champs.forEach(k => ajoute(l[k])));
+  (d.plans || []).forEach(P => ajoute(P.nom));
+  const { tr, restes, machine } = await dictionnaire(textes, traducteur, suivi);
+  const n = Object.assign({}, d, {
+    lignes: (d.lignes || []).map(l => { const x = { ...l }; champs.forEach(k => { if (x[k]) x[k] = tr(x[k]); }); if (x.unite) x.unite = UNITES.get(cle(x.unite)) || x.unite; return x; }),
+    plans: (d.plans || []).map(P => ({ ...P, nom: tr(P.nom) })), en: true, machine });
+  return { d: n, restes, machine };
+}
+
+/* Passe le rapport R (déjà prêt : groupes, photos, plans) en anglais. Les lignes sont copiées : celles de l'écran ne bougent pas.
+ * Renvoie { machine: traduction automatique faite, restes: nombre de textes laissés en français } */
+export async function traduire(R, traducteur, suivi) {
+  const champs = ['constat', 'obs', 'emp', 'plan', 'lot', 'etat', 'des', 'fact'];
+  const textes = new Set(), ajoute = s => { s = String(s == null ? '' : s).trim(); if (s) textes.add(s); };
+  R.groupes.forEach(G => { ajoute(G.nom); G.lignes.forEach(l => champs.forEach(k => ajoute(l[k]))); });
+  (R.plans || []).forEach(P => ajoute(P.nom));
+  ajoute(R.titre); ajoute(R.sous);
+  RAP.DIMS.forEach(d => { if (d.vide) ajoute(d.vide); const s = R.F && R.F.sel[d.k]; if (s && RAP.DIMS_TEXTE.indexOf(d.k) >= 0) s.forEach(ajoute); });
+
+  const { tr, restes, machine } = await dictionnaire(textes, traducteur, suivi);
 
   R.groupes = R.groupes.map(G => ({ ...G, nom: R.groupe === 'ev' || R.groupe === 'entr' ? (G.nom === (RAP.DIMS.find(d => d.k === R.groupe) || {}).vide ? tr(G.nom) : G.nom) : tr(G.nom),
     lignes: G.lignes.map(l => {
@@ -82,6 +102,6 @@ export async function traduire(R, traducteur, suivi) {
   R.plans = (R.plans || []).map(P => ({ ...P, nom: tr(P.nom) }));
   R.titre = R.titre ? tr(R.titre) : R.titre; R.sous = R.sous ? tr(R.sous) : R.sous;
   if (R.F) R.filtres = RAP.resume(R.F, tr);
-  R.en = true; R.machine = !!T || !aFaire.length;
-  return { machine: !!T, restes };
+  R.en = true; R.machine = machine;
+  return { machine, restes };
 }
