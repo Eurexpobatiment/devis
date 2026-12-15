@@ -1,7 +1,7 @@
 /* Devis réserves – Eurexpo · édition de rapport : toutes les réserves de la dernière synchronisation,
  * filtrées (événement, hall, zone, lot, état, entreprise, article BPU, dates, texte), regroupées, puis sorties en PDF ou Excel. */
 import * as L from './logic.js?v=5';
-import * as OUT from './sortie.js?v=10';
+import * as OUT from './sortie.js?v=11';
 
 const C = OUT.C;
 const cmpTxt = (a, b) => String(a || '').localeCompare(String(b || ''), 'fr', { numeric: true, sensitivity: 'base' });
@@ -42,6 +42,28 @@ export const COLS = [
   { k: 'mt', lib: 'Montant HT', w: 60, xl: 14, al: 'right', eur: true }
 ];
 export const COLS_DEF = ['num', 'ev', 'plan', 'emp', 'lot', 'constat', 'obs', 'etat', 'des', 'qte', 'mt'];
+
+/* ---------- Version anglaise (case « Version anglaise ») ----------
+ * Les intitulés fixes du rapport viennent de ce dictionnaire ; les textes des réserves (constat, observations, zones…)
+ * sont traduits à part (traduction.js) avant la fabrication. R.en = true : rapport en anglais. */
+export const EN = {
+  'N°': 'No.', 'Événement': 'Event', 'Hall / zone': 'Hall / area', 'Emplacement': 'Location', 'Lot': 'Trade package', 'Constat': 'Finding',
+  'Observations': 'Remarks', 'État': 'Status', 'Création': 'Created', 'Entreprise': 'Contractor', 'Code BPU': 'Rate code', 'Désignation': 'Description',
+  'Unité': 'Unit', 'Qté': 'Qty', 'PU HT': 'Unit price excl. VAT', 'Remise %': 'Discount %', 'Montant HT': 'Amount excl. VAT',
+  'Hall': 'Hall', 'Zone / plan': 'Area / plan', 'Article BPU': 'Schedule of rates item', 'Facturable au salon': 'Chargeable to the show',
+  'Non classé': 'Unclassified', 'réserve': 'snag', 'photo': 'photo', 'Réserves': 'Snags', 'Total': 'Total', 'Photos': 'Photos',
+  'Réserves BatiScript': 'BatiScript snags', 'Toutes les réserves (aucun filtre).': 'All snags (no filter).',
+  'Détail des réserves': 'Snag details', 'Plan des réserves': 'Snag plan', 'Rapport des réserves': 'Snag report',
+  'Signature client': 'Client signature', 'Nom et qualité :': 'Name and position:', 'Société :': 'Company:', 'Date :': 'Date:',
+  '« Bon pour accord »': '“Read and approved”', 'Signature précédée de la mention « Bon pour accord »': 'Signature preceded by the words “Read and approved”',
+  'Rapport': 'Report', 'Synthèse': 'Summary', 'Page': 'Page'
+};
+const T = (R, s) => R && R.en ? (EN[s] !== undefined ? EN[s] : s) : s;
+const loc = R => R && R.en ? 'en-GB' : 'fr-FR';
+const eur = (R, x) => !(R && R.en) || x === null || x === undefined || x === '' ? L.euros(x)
+  : '€' + Number(x).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const HT = R => R && R.en ? ' excl. VAT' : ' HT';
+const nbRes = (R, n) => n + ' ' + T(R, 'réserve') + (n > 1 ? 's' : '');
 
 /* Regroupements proposés */
 export const GROUPES = [['', 'Aucun'], ['ev', 'Événement'], ['hall', 'Hall'], ['plan', 'Zone / plan'], ['emp', 'Emplacement'], ['lot', 'Lot'], ['etat', 'État'], ['entr', 'Entreprise'], ['art', 'Article BPU']];
@@ -310,16 +332,20 @@ export function reglagesSalon(s, mode, lignes, reglages) {
 }
 
 // Rappel des filtres en clair, pour l'en-tête du rapport
-export function resume(F) {
-  const out = [];
+// tr (version anglaise) : traduction des valeurs ; l'événement et l'entreprise restent tels quels
+export const DIMS_TEXTE = ['hall', 'plan', 'emp', 'lot', 'etat', 'art', 'fact'];
+export function resume(F, tr) {
+  const out = [], en = !!tr;
   DIMS.forEach(d => {
     const s = F.sel[d.k]; if (!s || !s.size) return;
-    const v = [...s].sort(d.k === 'hall' || d.k === 'plan' ? OUT.cmpHall : cmpTxt);
-    out.push(d.lib + ' : ' + (v.length > 6 ? v.slice(0, 6).join(', ') + '… (' + v.length + ' valeurs)' : v.join(', ')));
+    let v = [...s].sort(d.k === 'hall' || d.k === 'plan' ? OUT.cmpHall : cmpTxt);
+    if (en && (DIMS_TEXTE.indexOf(d.k) >= 0 || v.some(x => x === d.vide))) v = v.map(x => DIMS_TEXTE.indexOf(d.k) >= 0 || x === d.vide ? tr(x) : x);
+    out.push((en ? (EN[d.lib] || d.lib) + ': ' : d.lib + ' : ') + (v.length > 6 ? v.slice(0, 6).join(', ') + '… (' + v.length + (en ? ' values)' : ' valeurs)') : v.join(', ')));
   });
   const fr = j => j ? String(j).replace(/^(\d{4})(\d\d)(\d\d)$/, '$3/$2/$1') : '';
-  if (F.du || F.au) out.push('Création : ' + (F.du ? 'du ' + fr(F.du) : '') + (F.du && F.au ? ' ' : '') + (F.au ? 'au ' + fr(F.au) : ''));
-  if (L.norm(F.txt)) out.push('Recherche : « ' + String(F.txt).trim() + ' »');
+  if (F.du || F.au) out.push(en ? 'Created: ' + (F.du ? 'from ' + fr(F.du) : '') + (F.du && F.au ? ' ' : '') + (F.au ? 'to ' + fr(F.au) : '')
+    : 'Création : ' + (F.du ? 'du ' + fr(F.du) : '') + (F.du && F.au ? ' ' : '') + (F.au ? 'au ' + fr(F.au) : ''));
+  if (L.norm(F.txt)) out.push(en ? 'Search: “' + String(F.txt).trim() + '”' : 'Recherche : « ' + String(F.txt).trim() + ' »');
   return out;
 }
 
@@ -329,26 +355,26 @@ export function rapport(lignesFiltrees, F, o) {
   const cols = COLS.filter(c => o.cols.indexOf(c.k) >= 0);
   let ht = 0; lignesFiltrees.forEach(l => { if (l.mt !== null && l.mt !== undefined) ht += l.mt; });
   return { titre: String(o.titre || '').trim() || 'Rapport des réserves', sous: String(o.sous || '').trim(), garde: o.garde !== false, filtres: resume(F), groupes: G, cols, n: lignesFiltrees.length, ht: L.arrondi(ht),
-    signature: o.signature !== false,
+    signature: o.signature !== false, F, groupe: o.groupe || '',
     groupeLib: o.groupe ? (GROUPES.find(g => g[0] === o.groupe) || [])[1] : '', avecMt: cols.some(c => c.k === 'mt'), source: o.source || '', plans: [], photos: [] };
 }
 
 // Le fichier porte le nom du rapport, suivi du sous-titre s'il y en a un
 const propre = t => String(t || '').replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
 export const nomFichier = (R, ext) =>
-  ((propre(R.titre) || 'Rapport des réserves') + (propre(R.sous) ? ' - ' + propre(R.sous) : '')).slice(0, 170) + (R.signe ? ' - signé' : '') + '.' + ext;
+  ((propre(R.titre) || 'Rapport des réserves') + (propre(R.sous) ? ' - ' + propre(R.sous) : '')).slice(0, 165) + (R.en ? ' - EN' : '') + (R.signe ? (R.en ? ' - signed' : ' - signé') : '') + '.' + ext;
 
 // Texte d'une cellule (écran, PDF) ; Excel garde les nombres
-export function texte(l, c) {
-  if (c.k === 'des') return l.connu ? (l.des || '') : 'Non classé';
+export function texte(l, c, R) {
+  if (c.k === 'des') return l.connu ? (l.des || '') : T(R, 'Non classé');
   if (c.k === 'code') return l.connu ? l.code : '';
-  if (c.k === 'qte') return String(l.qte).replace('.', ',');
+  if (c.k === 'qte') return R && R.en ? String(l.qte) : String(l.qte).replace('.', ',');
   if (c.k === 'rem') return '';
-  if (c.eur) return l[c.k] === null || l[c.k] === undefined ? '' : L.euros(l[c.k]);
+  if (c.eur) return l[c.k] === null || l[c.k] === undefined ? '' : eur(R, l[c.k]);
   return String(l[c.k] == null ? '' : l[c.k]);
 }
-const titreGroupe = (R, G) => (G.nom || '—') + '  ·  ' + G.n + ' réserve' + (G.n > 1 ? 's' : '') + (R.avecMt ? '  ·  ' + L.euros(G.ht) + ' HT' : '');
-const bilan = R => R.n + ' réserve' + (R.n > 1 ? 's' : '') + (R.avecMt ? ' · ' + L.euros(R.ht) + ' HT' : '');
+const titreGroupe = (R, G) => (G.nom || '—') + '  ·  ' + nbRes(R, G.n) + (R.avecMt ? '  ·  ' + eur(R, G.ht) + HT(R) : '');
+const bilan = R => nbRes(R, R.n) + (R.avecMt ? ' · ' + eur(R, R.ht) + HT(R) : '');
 
 /* ---------- PDF ---------- */
 /* Organisation : page de garde (au choix), en-tête et synthèse, puis le détail.
@@ -359,11 +385,12 @@ export async function pdf(R) {
   const pm = await OUT.pdfmake();
   const [logo, photo] = await Promise.all([OUT.image('logo.png'), R.garde ? OUT.image('Agenda_EurexpoLyon.jpg') : null]);
   const W = 841.89, H = 595.28;
-  const edite = new Date().toLocaleDateString('fr-FR');
+  const edite = new Date().toLocaleDateString(loc(R));
+  const t = x => T(R, x), euros = x => eur(R, x), grpLib = t(R.groupeLib || '');
   const nb = R.cols.length;
   const g0 = R.garde ? 1 : 0;   // pages avant le rapport lui-même
   const ligneOr = () => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 205, y2: 0, lineWidth: 1.5, lineColor: C.accent }], margin: [0, 2, 0, 8] });
-  const pluriel = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+  const pluriel = (n, mot) => n + ' ' + t(mot) + (n > 1 ? 's' : '');
 
   const garde = R.garde ? [
     { text: 'CENTRE DE CONGRÈS DE LYON\nEUREXPO LYON\nLA SUCRIÈRE\nMATMUT STADIUM', absolutePosition: { x: 560, y: 78 },
@@ -374,10 +401,10 @@ export async function pdf(R) {
     { stack: [
       { text: R.titre, bold: true, fontSize: R.titre.length > 60 ? 14 : 18, color: C.fonce },
       R.sous ? { text: R.sous, bold: true, fontSize: 13, color: C.fonce, margin: [0, 4, 0, 0] } : {},
-      { text: 'Réserves BatiScript · ' + edite, fontSize: 10, color: C.fonce, margin: [0, 14, 0, 0] },
+      { text: t('Réserves BatiScript') + ' · ' + edite, fontSize: 10, color: C.fonce, margin: [0, 14, 0, 0] },
       { text: bilan(R), fontSize: 9, color: C.fonce, margin: [0, 12, 0, 0] }
     ], alignment: 'right', absolutePosition: { x: 400, y: 356 }, width: 396 },
-    { text: 'Édité le ' + edite + ' – GL events Lyon', italics: true, fontSize: 7, color: C.texte, absolutePosition: { x: 30, y: 524 } },
+    { text: (R.en ? 'Issued on ' : 'Édité le ') + edite + ' – GL events Lyon', italics: true, fontSize: 7, color: C.texte, absolutePosition: { x: 30, y: 524 } },
     { text: '', pageBreak: 'after' }
   ] : [];
 
@@ -385,9 +412,9 @@ export async function pdf(R) {
     columns: [
       { width: '*', stack: [
         { text: R.titre, bold: true, fontSize: 18, color: C.fonce },
-        { text: (R.sous ? R.sous + ' · ' : '') + 'Réserves BatiScript · ' + bilan(R), fontSize: 10, color: C.texte, margin: [0, 4, 0, 2] },
+        { text: (R.sous ? R.sous + ' · ' : '') + t('Réserves BatiScript') + ' · ' + bilan(R), fontSize: 10, color: C.texte, margin: [0, 4, 0, 2] },
         ligneOr(),
-        R.filtres.length ? { stack: R.filtres.map(t => ({ text: t })), fontSize: 8.5 } : { text: 'Toutes les réserves (aucun filtre).', fontSize: 8.5 }
+        R.filtres.length ? { stack: R.filtres.map(t => ({ text: t })), fontSize: 8.5 } : { text: t('Toutes les réserves (aucun filtre).'), fontSize: 8.5 }
       ] },
       { width: 230, stack: [
         { image: logo, width: 110, alignment: 'right' },
@@ -404,31 +431,33 @@ export async function pdf(R) {
   // Synthèse par groupe
   const synthese = !!(R.groupeLib && R.groupes.length > 1);
   if (synthese) {
-    const s = [[th(R.groupeLib), th('Réserves')].concat(R.avecMt ? [th('Montant HT')] : [])];
-    R.groupes.forEach(G => s.push([G.nom || '—', { text: String(G.n), alignment: 'center' }].concat(R.avecMt ? [{ text: L.euros(G.ht), alignment: 'right' }] : [])));
-    s.push([{ text: 'Total', bold: true, color: C.fonce }, { text: String(R.n), bold: true, alignment: 'center', color: C.fonce }]
-      .concat(R.avecMt ? [{ text: L.euros(R.ht), bold: true, alignment: 'right', color: C.fonce }] : []));
-    contenu.push({ text: 'Synthèse par ' + R.groupeLib.toLowerCase(), bold: true, fontSize: 11, color: C.fonce, margin: [0, 2, 0, 5] });
+    const s = [[th(grpLib), th(t('Réserves'))].concat(R.avecMt ? [th(t('Montant HT'))] : [])];
+    R.groupes.forEach(G => s.push([G.nom || '—', { text: String(G.n), alignment: 'center' }].concat(R.avecMt ? [{ text: euros(G.ht), alignment: 'right' }] : [])));
+    s.push([{ text: t('Total'), bold: true, color: C.fonce }, { text: String(R.n), bold: true, alignment: 'center', color: C.fonce }]
+      .concat(R.avecMt ? [{ text: euros(R.ht), bold: true, alignment: 'right', color: C.fonce }] : []));
+    contenu.push({ text: (R.en ? 'Summary by ' : 'Synthèse par ') + grpLib.toLowerCase(), bold: true, fontSize: 11, color: C.fonce, margin: [0, 2, 0, 5] });
     contenu.push({ table: { headerRows: 1, dontBreakRows: true, widths: [250, 55].concat(R.avecMt ? [80] : []), body: s },
       layout: { fillColor: i => i > 0 && i % 2 === 0 ? C.clair : null, hLineWidth: i => i === 0 ? 0 : 0.4, vLineWidth: () => 0, hLineColor: () => '#E7E5E4', paddingTop: () => 3, paddingBottom: () => 3 },
       margin: [0, 0, 0, 14] });
   }
   const notes = [];
-  if (R.avecMt) notes.push({ text: 'Montants HT estimés avec le bordereau de prix (BPU) remise en état après salon ; les réserves non classées ou sans prix ne sont pas chiffrées.', fontSize: 7.5, italics: true });
-  notes.push({ text: 'Réserves relevées dans BatiScript' + (R.source ? ' – ' + R.source : '') + '. Édité le ' + edite + '.', fontSize: 7.5, italics: true });
+  if (R.avecMt) notes.push({ text: R.en ? 'Amounts excl. VAT estimated with the post-show repair schedule of rates (BPU); unclassified snags or snags without a price are not costed.'
+    : 'Montants HT estimés avec le bordereau de prix (BPU) remise en état après salon ; les réserves non classées ou sans prix ne sont pas chiffrées.', fontSize: 7.5, italics: true });
+  notes.push({ text: (R.en ? 'Snags recorded in BatiScript' : 'Réserves relevées dans BatiScript') + (R.source ? ' – ' + R.source : '') + (R.en ? '. Issued on ' : '. Édité le ') + edite + '.', fontSize: 7.5, italics: true });
+  if (R.en) notes.push({ text: R.machine ? 'English version: snag texts machine-translated from French.' : 'English version: snag texts kept in French (automatic translation unavailable).', fontSize: 7.5, italics: true });
 
   // Tableau des réserves d'une liste de groupes (titres : une ligne de titre par groupe ; total : ligne de total général)
   const dispo = W - 40 - 24 - nb * 6 - 2, somme = R.cols.reduce((n, c) => n + c.w, 0);
   const widths = R.cols.map(c => Math.floor(c.w * dispo / somme * 10) / 10);
   function tableau(groupes, titres, total) {
-    const corps = [R.cols.map(c => th(c.lib))], speciales = [];
+    const corps = [R.cols.map(c => th(t(c.lib)))], speciales = [];
     groupes.forEach(G => {
       if (titres) {
         speciales.push(corps.length);
         corps.push([{ text: titreGroupe(R, G), colSpan: nb, bold: true, color: C.fonce, fillColor: '#E6F6F2' }].concat(Array(nb - 1).fill('')));
       }
       G.lignes.forEach(l => corps.push(R.cols.map(c => {
-        const o = { text: texte(l, c), alignment: c.al || 'left' };
+        const o = { text: texte(l, c, R), alignment: c.al || 'left' };
         if (c.k === 'des' && !l.connu) { o.color = C.alerte; o.bold = true; }
         return o;
       })));
@@ -440,7 +469,7 @@ export async function pdf(R) {
       const i = R.cols.findIndex(c => c.k === 'mt');
       const ligne = R.cols.map(() => Object.assign({ text: '' }, f));
       if (i > 0) { ligne[0] = Object.assign({ text: total + ' (' + pluriel(n, 'réserve') + ')', colSpan: i, alignment: 'right' }, f); for (let j = 1; j < i; j++) ligne[j] = ''; }
-      ligne[i] = Object.assign({ text: L.euros(ht), alignment: 'right' }, f);
+      ligne[i] = Object.assign({ text: euros(ht), alignment: 'right' }, f);
       corps.push(ligne);
     }
     let k = 0; const zebre = corps.map((r, i) => i === 0 || speciales.indexOf(i) >= 0 ? (k = 0, false) : (++k % 2 === 0));
@@ -457,7 +486,7 @@ export async function pdf(R) {
       const l = parNum[p.num] || {};
       return { stack: [
         { image: p.img, fit: [LARG, 205], alignment: 'center' },
-        { text: [{ text: 'N° ' + p.num + (p.n > 1 ? ' (' + (p.i + 1) + '/' + p.n + ')' : ''), bold: true, color: C.fonce }, { text: l.plan ? '  ·  ' + l.plan : '' }], fontSize: 7.5, margin: [0, 3, 0, 0] },
+        { text: [{ text: t('N°') + ' ' + p.num + (p.n > 1 ? ' (' + (p.i + 1) + '/' + p.n + ')' : ''), bold: true, color: C.fonce }, { text: l.plan ? '  ·  ' + l.plan : '' }], fontSize: 7.5, margin: [0, 3, 0, 0] },
         { text: [l.constat, l.emp].filter(Boolean).join(' · '), fontSize: 7, color: C.gris }
       ], margin: [0, 0, 0, 6] };
     });
@@ -471,7 +500,7 @@ export async function pdf(R) {
     const portrait = P.h > P.w * 1.15;
     return [
       { pageBreak: 'before', pageOrientation: portrait ? 'portrait' : 'landscape', columns: [
-        { width: '*', text: [{ text: 'Plan des réserves', bold: true, fontSize: 13, color: C.fonce }, { text: '   ' + P.nom, fontSize: 11, color: C.texte }] },
+        { width: '*', text: [{ text: t('Plan des réserves'), bold: true, fontSize: 13, color: C.fonce }, { text: '   ' + P.nom, fontSize: 11, color: C.texte }] },
         { width: 'auto', text: pluriel(P.nums.length, 'réserve') + ' · ' + rappel, fontSize: 8, color: C.gris, margin: [0, 5, 0, 0] }
       ] },
       { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 205, y2: 0, lineWidth: 1.5, lineColor: C.accent }], margin: [0, 3, 0, 8] },
@@ -482,8 +511,8 @@ export async function pdf(R) {
   const photos = R.photos || [], plans = (R.plans || []).slice().sort((a, b) => OUT.cmpHall(a.nom, b.nom));
   if (!photos.length && !plans.length) {
     // rapport simple : un seul tableau
-    if (synthese) contenu.push({ text: 'Détail des réserves', bold: true, fontSize: 11, color: C.fonce, margin: [0, 0, 0, 5] });
-    contenu.push(tableau(R.groupes, !!R.groupeLib, 'Total'));
+    if (synthese) contenu.push({ text: t('Détail des réserves'), bold: true, fontSize: 11, color: C.fonce, margin: [0, 0, 0, 5] });
+    contenu.push(tableau(R.groupes, !!R.groupeLib, t('Total')));
     contenu.push({ stack: notes, margin: [0, 12, 0, 0] });
   } else {
     // une partie par groupe : réserves, photos, plans
@@ -494,15 +523,15 @@ export async function pdf(R) {
       if (gs.length === 1) plansDe[gs[0]].push(P); else plansFin.push(P);
     });
     R.groupes.forEach((G, i) => {
-      const nom = R.groupeLib ? (G.nom || '—') : 'Détail des réserves';
+      const nom = R.groupeLib ? (G.nom || '—') : t('Détail des réserves');
       contenu.push({ pageBreak: 'before', pageOrientation: 'landscape', columns: [
         { width: '*', text: nom, bold: true, fontSize: 15, color: C.fonce },
-        { width: 'auto', text: pluriel(G.n, 'réserve') + (R.avecMt ? ' · ' + L.euros(G.ht) + ' HT' : '') + ' · ' + R.titre, fontSize: 8, color: C.gris, margin: [0, 7, 0, 0] }
+        { width: 'auto', text: pluriel(G.n, 'réserve') + (R.avecMt ? ' · ' + euros(G.ht) + HT(R) : '') + ' · ' + R.titre, fontSize: 8, color: C.gris, margin: [0, 7, 0, 0] }
       ] });
       contenu.push(ligneOr());
-      contenu.push(tableau([G], false, R.avecMt ? 'Total ' + (R.groupeLib ? G.nom || '' : '').trim() : ''));
+      contenu.push(tableau([G], false, R.avecMt ? (t('Total') + ' ' + (R.groupeLib ? G.nom || '' : '')).trim() : ''));
       const ph = photos.filter(p => groupeDe[p.num] === i);
-      if (ph.length) contenu.push(grillePhotos(ph, 'Photos' + (R.groupeLib ? ' – ' + (G.nom || '—') : '')));
+      if (ph.length) contenu.push(grillePhotos(ph, t('Photos') + (R.groupeLib ? ' – ' + (G.nom || '—') : '')));
       plansDe[i].forEach(P => contenu.push(...pagePlan(P, nom)));
     });
     plansFin.forEach(P => contenu.push(...pagePlan(P, R.titre)));
@@ -518,20 +547,20 @@ export async function pdf(R) {
         { width: 'auto', text: lib, fontSize: 8, color: C.texte },
         { width: '*', canvas: [{ type: 'line', x1: 4, y1: 9, x2: 170, y2: 9, lineWidth: 0.5, lineColor: C.gris }] }
       ], margin: [0, 0, 0, 9] };
-    const jour = Sg ? Sg.date.toLocaleDateString('fr-FR') : '';
-    const heure = Sg ? Sg.date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
+    const jour = Sg ? Sg.date.toLocaleDateString(loc(R)) : '';
+    const heure = Sg ? Sg.date.toLocaleTimeString(loc(R), { hour: '2-digit', minute: '2-digit' }) : '';
     contenu.push({ unbreakable: true, margin: [0, 18, 0, 0], columns: [
       { width: '*', text: '' },
       { width: 250, table: { widths: ['*'], body: [
-        [{ text: 'Signature client', bold: true, color: '#FFFFFF', fillColor: C.fonce, fontSize: 9, margin: [4, 2, 0, 2] }],
+        [{ text: t('Signature client'), bold: true, color: '#FFFFFF', fillColor: C.fonce, fontSize: 9, margin: [4, 2, 0, 2] }],
         [{ stack: Sg ? [
-          champ('Nom et qualité :', Sg.nom), champ('Société :', Sg.societe), champ('Date :', jour + ' à ' + heure),
-          { text: '« Bon pour accord »', fontSize: 8, bold: true, color: C.fonce },
+          champ(t('Nom et qualité :'), Sg.nom), champ(t('Société :'), Sg.societe), champ(t('Date :'), jour + (R.en ? ' at ' : ' à ') + heure),
+          { text: t('« Bon pour accord »'), fontSize: 8, bold: true, color: C.fonce },
           { image: Sg.img, fit: [236, 58], alignment: 'center', margin: [0, 3, 0, 2] },
-          { text: 'Signature tracée à l\'écran le ' + jour + ' à ' + heure + ' · ' + pluriel(R.n, 'réserve'), fontSize: 6, italics: true, color: C.gris, margin: [0, 0, 0, 4] }
+          { text: (R.en ? 'Signed on screen on ' + jour + ' at ' : 'Signature tracée à l\'écran le ' + jour + ' à ') + heure + ' · ' + pluriel(R.n, 'réserve'), fontSize: 6, italics: true, color: C.gris, margin: [0, 0, 0, 4] }
         ] : [
-          champ('Nom et qualité :'), champ('Société :'), champ('Date :'),
-          { text: 'Signature précédée de la mention « Bon pour accord »', fontSize: 7, italics: true, color: C.gris },
+          champ(t('Nom et qualité :')), champ(t('Société :')), champ(t('Date :')),
+          { text: t('Signature précédée de la mention « Bon pour accord »'), fontSize: 7, italics: true, color: C.gris },
           { text: '', margin: [0, 62, 0, 0] }
         ], margin: [4, 6, 4, 0] }]
       ] }, layout: { hLineWidth: () => 0.8, vLineWidth: () => 0.8, hLineColor: () => C.fonce, vLineColor: () => C.fonce } }
@@ -551,7 +580,7 @@ export async function pdf(R) {
       : { canvas: [{ type: 'rect', x: 0, y: 0, w: 12, h: taille && taille.height ? taille.height : H, color: C.vert }] },
     footer: (page, n) => g0 && page === 1 ? null : { columns: [
       { text: R.titre + ' – ' + OUT.EMETTEUR, fontSize: 7, color: C.gris },
-      { text: 'Page ' + (page - g0) + ' / ' + (n - g0), fontSize: 7, color: C.gris, alignment: 'right' }
+      { text: t('Page') + ' ' + (page - g0) + ' / ' + (n - g0), fontSize: 7, color: C.gris, alignment: 'right' }
     ], margin: [40, 8, 24, 0] },
     content: contenu
   };
@@ -568,9 +597,11 @@ export async function excel(R) {
   const logo = await OUT.image('logo.png');
   const dim = await new Promise(ok => { const i = new Image(); i.onload = () => ok({ w: i.naturalWidth, h: i.naturalHeight }); i.onerror = () => ok({ w: 3, h: 1 }); i.src = logo; });
   const amp = t => String(t || '').replace(/&/g, '&&');
+  const t = x => T(R, x), grpLib = t(R.groupeLib || '');
   const nb = R.cols.length, der = colXl(nb);
   const wb = new EJ.Workbook(); wb.creator = OUT.EMETTEUR;
-  const ws = wb.addWorksheet('Rapport', {
+  const feuille = t('Rapport');
+  const ws = wb.addWorksheet(feuille, {
     properties: { tabColor: { argb: argb(C.vert) } },
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0,
       margins: { left: 0.4, right: 0.3, top: 0.4, bottom: 0.5, header: 0.2, footer: 0.25 } },
@@ -588,19 +619,21 @@ export async function excel(R) {
   const iQ = R.cols.findIndex(c => c.k === 'qte'), iP = R.cols.findIndex(c => c.k === 'pu'), iR = R.cols.findIndex(c => c.k === 'rem');
   const iMt = R.cols.findIndex(c => c.k === 'mt');
   const formules = iMt >= 0 && (iR >= 0 || (iQ >= 0 && iP >= 0));
-  const nbRes = R.n + ' réserve' + (R.n > 1 ? 's' : '');
-  ws.getCell('A2').value = 'Réserves BatiScript · ' + (formules ? nbRes : bilan(R)) + ' · édité le ' + new Date().toLocaleDateString('fr-FR'); ws.getCell('A2').font = F({ size: 10 });
+  const nbR = nbRes(R, R.n);
+  ws.getCell('A2').value = t('Réserves BatiScript') + ' · ' + (formules ? nbR : bilan(R)) + (R.en ? ' · issued on ' : ' · édité le ') + new Date().toLocaleDateString(loc(R)); ws.getCell('A2').font = F({ size: 10 });
   let r = 3;
-  (R.filtres.length ? R.filtres : ['Toutes les réserves (aucun filtre).']).forEach(t => { ws.getCell('A' + r).value = t; ws.getCell('A' + r).font = F({ size: 8.5 }); r++; });
-  if (R.source) { ws.getCell('A' + r).value = 'Source : ' + R.source; ws.getCell('A' + r).font = F({ size: 7.5, italic: true }); r++; }
-  if (iR >= 0) { ws.getCell('A' + r).value = 'Remise % : saisissez la remise de chaque ligne (10 pour 10 %)' + (iMt >= 0 ? ' ; le montant HT et les totaux se recalculent.' : '.'); ws.getCell('A' + r).font = F({ size: 7.5, italic: true, color: { argb: argb(C.fonce) } }); r++; }
+  (R.filtres.length ? R.filtres : [t('Toutes les réserves (aucun filtre).')]).forEach(t => { ws.getCell('A' + r).value = t; ws.getCell('A' + r).font = F({ size: 8.5 }); r++; });
+  if (R.en) { ws.getCell('A' + r).value = R.machine ? 'English version: snag texts machine-translated from French.' : 'English version: snag texts kept in French (automatic translation unavailable).'; ws.getCell('A' + r).font = F({ size: 7.5, italic: true }); r++; }
+  if (R.source) { ws.getCell('A' + r).value = (R.en ? 'Source: ' : 'Source : ') + R.source; ws.getCell('A' + r).font = F({ size: 7.5, italic: true }); r++; }
+  if (iR >= 0) { ws.getCell('A' + r).value = R.en ? 'Discount %: enter the discount of each line (10 for 10%)' + (iMt >= 0 ? '; the amount excl. VAT and the totals are recalculated.' : '.')
+    : 'Remise % : saisissez la remise de chaque ligne (10 pour 10 %)' + (iMt >= 0 ? ' ; le montant HT et les totaux se recalculent.' : '.'); ws.getCell('A' + r).font = F({ size: 7.5, italic: true, color: { argb: argb(C.fonce) } }); r++; }
   const largeur = R.cols.reduce((n, c) => n + c.xl, 0) * 7.2, lw = 140;
   let x = 0, col = 0; while (col < nb && x + R.cols[col].xl * 7.2 < largeur - lw - 6) { x += R.cols[col].xl * 7.2; col++; }
   if (nb > 3) ws.addImage(wb.addImage({ base64: logo, extension: 'png' }), { tl: { col: Math.min(col + 0.2, nb - 0.5), row: 0.15 }, ext: { width: lw, height: lw * dim.h / dim.w } });
 
   const hr = r + 1;
   const th = ws.getRow(hr);
-  th.values = R.cols.map(c => c.lib); th.height = 24;
+  th.values = R.cols.map(c => t(c.lib)); th.height = 24;
   th.eachCell(c => { c.fill = fond(C.fonce); c.font = F({ bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
   r = hr; let k = 0;
   const cel = (i, y) => colXl(i + 1) + y, plages = [];
@@ -609,7 +642,7 @@ export async function excel(R) {
       r++; k = 0;
       if (nb > 1) ws.mergeCells('A' + r + ':' + der + r);
       const c = ws.getCell('A' + r);
-      c.value = formules ? (G.nom || '—') + '  ·  ' + G.n + ' réserve' + (G.n > 1 ? 's' : '') : titreGroupe(R, G); c.fill = fond('#E6F6F2'); c.font = F({ bold: true, color: { argb: argb(C.fonce) } });
+      c.value = formules ? (G.nom || '—') + '  ·  ' + nbRes(R, G.n) : titreGroupe(R, G); c.fill = fond('#E6F6F2'); c.font = F({ bold: true, color: { argb: argb(C.fonce) } });
       c.alignment = { vertical: 'middle' }; ws.getRow(r).height = 17;
     }
     G.lignes.forEach(l => {
@@ -625,7 +658,7 @@ export async function excel(R) {
           return mt === '' ? null : { formula: 'ROUND(' + mt + rem + ',2)', result: mt };
         }
         if (c.eur) return l[c.k] === null || l[c.k] === undefined ? null : L.arrondi(l[c.k]);
-        return texte(l, c);
+        return texte(l, c, R);
       });
       let h = 1;
       R.cols.forEach((c, i) => {
@@ -649,7 +682,7 @@ export async function excel(R) {
   if (R.avecMt && fin > hr) {
     r++;
     const row = ws.getRow(r), cm = colXl(iMt + 1);
-    if (iMt > 0) { if (iMt > 1) ws.mergeCells('A' + r + ':' + colXl(iMt) + r); row.getCell(1).value = 'Total (' + R.n + ' réserve' + (R.n > 1 ? 's' : '') + ')'; row.getCell(1).alignment = { horizontal: 'right' }; }
+    if (iMt > 0) { if (iMt > 1) ws.mergeCells('A' + r + ':' + colXl(iMt) + r); row.getCell(1).value = t('Total') + ' (' + nbRes(R, R.n) + ')'; row.getCell(1).alignment = { horizontal: 'right' }; }
     row.getCell(iMt + 1).value = { formula: 'SUM(' + cm + (hr + 1) + ':' + cm + fin + ')', result: R.ht };
     row.getCell(iMt + 1).numFmt = EUR; row.getCell(iMt + 1).alignment = { horizontal: 'right' };
     for (let i = 1; i <= nb; i++) { row.getCell(i).fill = fond('#E6F6F2'); row.getCell(i).font = F({ bold: true, color: { argb: argb(C.fonce) } }); }
@@ -658,27 +691,27 @@ export async function excel(R) {
 
   // Synthèse par groupe (2e onglet)
   if (R.groupeLib) {
-    const rc = wb.addWorksheet('Synthèse', { properties: { tabColor: { argb: argb(C.fonce) } }, views: [{ showGridLines: false }] });
+    const rc = wb.addWorksheet(t('Synthèse'), { properties: { tabColor: { argb: argb(C.fonce) } }, views: [{ showGridLines: false }] });
     rc.columns = [{ width: 44 }, { width: 12 }, { width: 16 }];
-    rc.getCell('A1').value = 'Synthèse par ' + R.groupeLib.toLowerCase() + ' – ' + R.titre;
+    rc.getCell('A1').value = (R.en ? 'Summary by ' : 'Synthèse par ') + grpLib.toLowerCase() + ' – ' + R.titre;
     rc.getCell('A1').font = F({ size: 13, bold: true, color: { argb: argb(C.fonce) } });
-    const h = rc.getRow(3); h.values = [R.groupeLib, 'Réserves'].concat(R.avecMt ? ['Montant HT'] : []);
+    const h = rc.getRow(3); h.values = [grpLib, t('Réserves')].concat(R.avecMt ? [t('Montant HT')] : []);
     h.eachCell(c => { c.fill = fond(C.fonce); c.font = F({ bold: true, color: { argb: 'FFFFFFFF' } }); c.alignment = { horizontal: 'center' }; });
     let y = 3;
     R.groupes.forEach((G, i) => {
       const pl = plages[i], cm = colXl(iMt + 1);
-      const ht = formules && pl ? { formula: 'SUM(Rapport!' + cm + pl[0] + ':' + cm + pl[1] + ')', result: G.ht } : G.ht;
+      const ht = formules && pl ? { formula: 'SUM(\'' + feuille + '\'!' + cm + pl[0] + ':' + cm + pl[1] + ')', result: G.ht } : G.ht;
       y++; const row = rc.getRow(y); row.values = [G.nom || '—', G.n].concat(R.avecMt ? [ht] : []);
       row.eachCell(c => { c.font = F(); c.border = { bottom: trait }; if (i % 2) c.fill = fond(C.clair); });
       row.getCell(2).alignment = { horizontal: 'center' }; if (R.avecMt) row.getCell(3).numFmt = EUR;
     });
     y++; const tot = rc.getRow(y);
-    tot.values = ['Total', { formula: 'SUM(B4:B' + (y - 1) + ')', result: R.n }].concat(R.avecMt ? [{ formula: 'SUM(C4:C' + (y - 1) + ')', result: R.ht }] : []);
+    tot.values = [t('Total'), { formula: 'SUM(B4:B' + (y - 1) + ')', result: R.n }].concat(R.avecMt ? [{ formula: 'SUM(C4:C' + (y - 1) + ')', result: R.ht }] : []);
     tot.eachCell(c => { c.font = F({ bold: true, color: { argb: argb(C.fonce) } }); c.fill = fond('#E6F6F2'); });
     tot.getCell(2).alignment = { horizontal: 'center' }; if (R.avecMt) tot.getCell(3).numFmt = EUR;
   }
 
-  OUT.feuillesPlans(wb, R.plans, R.titre || '');
+  OUT.feuillesPlans(wb, R.plans, R.titre || '', R.en);
 
   const buf = await wb.xlsx.writeBuffer();
   return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

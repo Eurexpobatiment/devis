@@ -221,7 +221,7 @@
 
   <section id="vue-rapport" class="vue">
     <div class="barre">
-      <div><h2>Édition de rapport</h2><p class="aide repli" id="r-aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon du Planning EBMS de l'appli Équipe (espaces réservés, dates d'exploitation) et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des espaces ni des dates du planning) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve, créées avant son 1er jour d'exploitation ; les sanitaires des halls utilisés sont ajoutés d'office (« Espaces en plus » ajoute d'autres zones : extérieurs, salles de réunions…). La croix au bout d'un salon le retire de la liste pour toute l'équipe ; « Salons retirés », en bas de la liste, permet de le remettre. « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p><button type="button" class="aide-bascule" id="r-aide-btn" aria-expanded="false">Lire la suite ▾</button></div>
+      <div><h2>Édition de rapport</h2><p class="aide repli" id="r-aide">Toutes les réserves de la dernière synchronisation BatiScript : tous les événements, y compris ceux exclus des devis (régie, maintenance…) et les réserves abandonnées. Choisissez les filtres, le regroupement et les colonnes, puis éditez le rapport. « Faire signer » fait signer le client à l'écran et sort le PDF signé. « Salon » (facultatif) reprend un salon du Planning EBMS de l'appli Équipe (espaces réservés, dates d'exploitation) et règle le rapport pour lui : en état des lieux de sortie, les seules réserves du salon (son événement BatiScript, sans tenir compte des espaces ni des dates du planning) ; en état des lieux d'entrée, toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve, créées avant son 1er jour d'exploitation ; les sanitaires des halls utilisés sont ajoutés d'office (« Espaces en plus » ajoute d'autres zones : extérieurs, salles de réunions…). La croix au bout d'un salon le retire de la liste pour toute l'équipe ; « Salons retirés », en bas de la liste, permet de le remettre. « Version anglaise (EN) » sort le PDF ou l'Excel en anglais : intitulés traduits, et textes des réserves traduits automatiquement par le traducteur intégré à Chrome (l'événement et l'entreprise restent tels quels). « Modèles » enregistre ces réglages pour toute l'équipe et les réapplique d'un clic. Un filtre sans rien de coché prend tout. Avec les photos ou les plans, le PDF fait une partie par groupe (par hall, par défaut) : les réserves, puis leurs photos, puis leurs plans.</p><button type="button" class="aide-bascule" id="r-aide-btn" aria-expanded="false">Lire la suite ▾</button></div>
       <div class="actions"><details class="multi" id="r-salons" title="Facultatif : régler le rapport d'après un salon du Planning EBMS (espaces réservés, dates d'exploitation)"><summary>Salon <b></b></summary><div class="liste"><div class="mode"><label title="Les réserves du salon : toutes celles de son événement BatiScript, sans tenir compte des espaces ni des dates du Planning EBMS"><input type="radio" name="r-sal-mode" value="sortie" checked><span>État des lieux de sortie</span></label><label title="L'existant avant le salon : toutes les réserves encore ouvertes (à corriger, en attente) des espaces qu'il réserve dans EBMS et des sanitaires de ses halls, créées avant son 1er jour d'exploitation, tous événements confondus (réglable dans Paramètres)"><input type="radio" name="r-sal-mode" value="entree"><span>État des lieux d'entrée</span></label></div><div class="plus"><span class="lien" id="r-sal-plus-btn" title="Pour l'état des lieux d'entrée. Les halls du salon et leurs sanitaires viennent du Planning EBMS : cochez ici les autres zones à ajouter (extérieurs, salles de réunions, loges…). Elles s'ajoutent aux zones du salon choisi.">Espaces en plus</span><div id="r-sal-plus" hidden></div></div><div class="outils"><input id="r-sal-txt" placeholder="chercher un salon…"><span class="lien" id="r-sal-rien">retirer</span></div><div id="r-sal-liste"></div></div></details><details class="multi" id="r-modeles"><summary>Modèles <b></b></summary><div class="liste"><div id="r-mod-liste"></div><div class="nouveau"><div><input type="text" id="r-mod-nom" maxlength="60" placeholder="Nom du modèle"><button class="btn plein" id="r-mod-ok">Enregistrer</button></div><label title="À cocher pour un modèle propre à un salon. Sinon le modèle se réutilise d'un salon à l'autre : vous choisissez l'événement après l'avoir appliqué."><input type="checkbox" id="r-mod-ev"><span>Garder aussi l'événement, les dates et la recherche</span></label></div></div></details><button class="btn" id="r-raz">Effacer les filtres</button><button class="btn plein" id="r-pdf">PDF</button><button class="btn" id="r-signer" title="Le client signe à l'écran (doigt, stylet ou souris) : le PDF sort avec sa signature dans le cadre « Signature client »">Faire signer</button><button class="btn" id="r-xls">Excel</button></div>
     </div>
     <div class="filtres" id="r-filtres"></div>
@@ -237,6 +237,7 @@
       <label class="coche" title="Cadre « Signature client » à la fin du PDF : nom, société, date, signature"><input type="checkbox" id="r-signature" checked> Signature client</label>
       <label class="coche" title="Ajoute une page par plan au PDF (un onglet par plan dans l'Excel), avec une pastille numérotée par réserve du rapport"><input type="checkbox" id="r-plans"> Plans (PDF et Excel)</label>
       <label class="coche" title="Ajoute au PDF les photos BatiScript des réserves du rapport, à la suite du tableau (4 par rangée)"><input type="checkbox" id="r-photos"> Photos dans le PDF</label>
+      <label class="coche" title="PDF et Excel en anglais : intitulés, page de garde, signature… Les textes des réserves (constat, observations, zones, lots, états) sont traduits automatiquement par le traducteur intégré à Chrome, sur l'ordinateur (la 1re fois, Chrome télécharge le modèle français → anglais). L'événement et l'entreprise restent tels quels. Le fichier porte « - EN » à la fin de son nom."><input type="checkbox" id="r-en"> Version anglaise (EN)</label>
     </div>
     <div class="kpis" id="r-kpis"></div>
     <div id="r-synthese"></div>
@@ -374,9 +375,10 @@ const CONFIG = {
 
 import * as FB from './fb.js?v=9';
 import * as L from './logic.js?v=6';
-import * as OUT from './sortie.js?v=10';
+import * as OUT from './sortie.js?v=11';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=20';
+import * as RAP from './rapport.js?v=21';
+import * as TRAD from './traduction.js?v=1';
 import * as PHOTOS from './photos.js?v=1';
 import * as DASH from './dashboard.js?v=13';
 import * as PRIX from './prix.js?v=1';
@@ -1159,7 +1161,7 @@ function reglagesRapport(avecEv) {
   const sel = {};
   RAP.DIMS.forEach(d => { if ((avecEv || d.k !== 'ev') && RP.sel[d.k].size) sel[d.k] = [...RP.sel[d.k]]; });
   return { sel, groupe: RP.groupe, cols: [...RP.cols], titre: $('r-titre').value.trim(), sous: $('r-sous').value.trim(),
-    garde: $('r-garde').checked, signature: $('r-signature').checked, plans: $('r-plans').checked, photos: $('r-photos').checked, avecEv: !!avecEv,
+    garde: $('r-garde').checked, signature: $('r-signature').checked, plans: $('r-plans').checked, photos: $('r-photos').checked, en: $('r-en').checked, avecEv: !!avecEv,
     du: avecEv ? $('r-du').value : '', au: avecEv ? $('r-au').value : '', txt: avecEv ? $('r-txt').value : '' };
 }
 function appliquerModele(m) {
@@ -1171,7 +1173,7 @@ function appliquerModele(m) {
   if (cols.length) { RP.cols = new Set(cols); $('r-cols').querySelectorAll('input').forEach(c => { c.checked = RP.cols.has(c.value); }); }
   // modèle sans nom de rapport : le nom posé par le salon choisi reste
   $('r-titre').value = m.titre || (SAL.id ? SAL.titre : ''); $('r-sous').value = m.sous || '';
-  $('r-garde').checked = m.garde !== false; $('r-signature').checked = m.signature !== false; $('r-plans').checked = !!m.plans; $('r-photos').checked = !!m.photos;
+  $('r-garde').checked = m.garde !== false; $('r-signature').checked = m.signature !== false; $('r-plans').checked = !!m.plans; $('r-photos').checked = !!m.photos; $('r-en').checked = !!m.en;
   garderRapport(); dessinerRapport();
   // filtres du modèle absents de la synchronisation en cours (dessinerRapport les a retirés)
   const perdus = RAP.DIMS.filter(d => (m.avecEv || d.k !== 'ev') && m.sel && (m.sel[d.k] || []).some(v => !RP.sel[d.k].has(v))).map(d => d.lib.toLowerCase());
@@ -1212,6 +1214,9 @@ async function sortirRapport(type, signe) {
   const R = RAP.rapport(rows, F, { titre: $('r-titre').value, sous: $('r-sous').value, garde: $('r-garde').checked, signature: $('r-signature').checked, groupe: RP.groupe, cols: [...RP.cols], source: S.meta ? S.meta.dernierImport : '' });
   if (signe) { R.signature = true; R.signe = signe; }   // signature tracée à l'écran : le cadre est rempli
   const plans = $('r-plans').checked, photos = type === 'pdf' && $('r-photos').checked;
+  // version anglaise : le traducteur s'ouvre tout de suite, dans le clic (le 1er téléchargement du modèle en a besoin)
+  const en = $('r-en').checked, traducteur = en ? TRAD.ouvrir(attendre) : null;
+  if (en) R.en = true;   // nom du fichier en « - EN »
   let msgPlans = '';
   try {
     const r = await OUT.enregistrer(RAP.nomFichier(R, type === 'pdf' ? 'pdf' : 'xlsx'),
@@ -1229,6 +1234,12 @@ async function sortirRapport(type, signe) {
         if (plans) {
           const d = await avecPlans({ lignes: rows }, type);
           R.plans = d.plans || []; msgPlans += d._plansMsg || '';
+        }
+        if (en) {
+          attendre('Traduction en anglais…');
+          const t = await TRAD.traduire(R, traducteur, attendre);
+          if (!t.machine && t.restes) msgPlans += 'Version anglaise : traduction automatique indisponible dans ce navigateur (il faut Chrome à jour sur ordinateur) ; les intitulés sont en anglais, les textes des réserves sont restés en français. ';
+          else if (t.restes) msgPlans += 'Version anglaise : ' + t.restes + ' texte(s) non traduit(s), laissé(s) en français. ';
         }
         attendre(type === 'pdf' ? 'Fabrication du PDF…' : 'Fabrication du fichier Excel…');
         return type === 'pdf' ? RAP.pdf(R) : RAP.excel(R);
