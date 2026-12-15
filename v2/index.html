@@ -322,13 +322,14 @@
         <th style="" data-tri="des"><span class="tri">Désignation<i></i></span><input class="filtre-col" data-f="des" placeholder="filtrer"></th>
         <th style="width:110px" data-tri="presta" title="Entreprise affectée à la réserve dans BatiScript"><span class="tri">Prestataire<i></i></span><select class="filtre-col" data-f="presta"></select></th>
         <th class="num" style="width:76px" data-tri="qte"><span class="tri">Qté<i></i></span><input class="filtre-col" data-f="qte" placeholder="="></th>
-        <th class="num" style="width:100px" data-tri="pu"><span class="tri">PU HT<i></i></span><input class="filtre-col" data-f="pu" placeholder="filtrer"></th>
+        <th class="num" style="width:100px" data-tri="pu0" title="Prix sans le coefficient de refacturation : c'est ici que se saisit un prix"><span class="tri" id="tete-pu0">PU HT sans coef.<i></i></span><input class="filtre-col" data-f="pu0" placeholder="filtrer"></th>
+        <th class="num" style="width:100px" data-tri="pu" title="Prix avec le coefficient de refacturation : celui du devis (calculé)"><span class="tri" id="tete-pu">PU HT avec coef.<i></i></span><input class="filtre-col" data-f="pu" placeholder="filtrer"></th>
         <th class="num" style="width:100px" data-tri="mt"><span class="tri">Montant HT<i></i></span><input class="filtre-col" data-f="mt" placeholder="filtrer"></th>
       </tr></thead>
       <tbody id="modale-corps"></tbody>
       <tfoot id="modale-pied"></tfoot>
     </table></div>
-    <p class="aide">Filtres : sous chaque en-tête (texte contenu, sans tenir compte des majuscules ni des accents) ; <span class="lien" id="filtres-raz">effacer les filtres</span>. Largeur : faites glisser le bord droit d'un en-tête. Tri : cliquez sur le nom d'une colonne (▲ croissant, ▼ décroissant, 3e clic = ordre du devis). PU vide = prix du BPU. Un prix saisi ici ne concerne que cette réserve et prime sur le BPU ; il est conservé aux prochaines synchronisations, comme le code forcé et la quantité.</p>
+    <p class="aide">Filtres : sous chaque en-tête (texte contenu, sans tenir compte des majuscules ni des accents) ; <span class="lien" id="filtres-raz">effacer les filtres</span>. Largeur : faites glisser le bord droit d'un en-tête. Tri : cliquez sur le nom d'une colonne (▲ croissant, ▼ décroissant, 3e clic = ordre du devis). PU vide = prix du BPU. Le prix se saisit dans la colonne « sans » : la colonne « avec » (prix du devis) est calculée en appliquant le coefficient de refacturation. Un prix saisi ici ne concerne que cette réserve et prime sur le BPU ; il est conservé aux prochaines synchronisations, comme le code forcé et la quantité.</p>
   </div>
 </div>
 <div class="modale" id="ip-modale" style="z-index:25">
@@ -655,6 +656,8 @@ function detail(s) {
   const d = CALC[s];
   MOD = { salon: s, lignes: d.lignes.map(l => Object.assign({}, l, { choix: l.code })) };
   $('modale-titre').textContent = s;
+  { const P = param(), x = pctCoef(P), sans = coefDe(P) === 1 ? 'PU HT' : 'PU HT sans ' + x, avec = coefDe(P) === 1 ? 'PU HT devis' : 'PU HT avec ' + x;
+    $('tete-pu0').firstChild.textContent = sans; $('tete-pu').firstChild.textContent = avec; }
   remplirFiltres();
   dessinerModale();
   $('modale').classList.add('ouverte');
@@ -682,7 +685,7 @@ function filtreActifs() { const o = {}; FILTRES().forEach(f => { if (f.value) o[
 function garde(l, F, B, P) {
   const a = B[l.choix], pu = puDe(l, B, P), mt = montant(l, B, P);
   const txt = { num: l.num, code: a ? l.choix : 'Non classé ' + (l.choix || ''), constat: l.constat, obs: l.obs, des: a ? a.des : 'Non classé', qte: l.qte,
-    pu: pu === null ? '' : L.euros(pu), mt: mt === null ? '' : L.euros(mt) };
+    pu: pu === null ? '' : L.euros(pu), pu0: pu === null ? '' : L.euros(L.arrondi(pu / coefDe(P))), mt: mt === null ? '' : L.euros(mt) };
   for (const k in F) {
     if (k === 'plan') { if ((l.plan || '') !== (F.plan === '__vide' ? '' : F.plan)) return false; }
     else if (k === 'emp') { if ((l.emp || '') !== (F.emp === '__vide' ? '' : F.emp)) return false; }
@@ -718,13 +721,17 @@ function majSousTitre() {
   const bloc = $('modale-total');
   bloc.classList.toggle('actif', filtre);
   bloc.innerHTML = '<div class="lib">' + (filtre ? 'Total filtré · ' + n + ' réserve' + (n > 1 ? 's' : '') + ' sur ' + MOD.lignes.length : 'Total du devis · ' + n + ' réserve' + (n > 1 ? 's' : '')) + '</div><div class="val">' + esc(t) + '</div>';
-  $('modale-pied').innerHTML = '<tr><td colspan="10">' + (filtre ? 'Total des ' + n + ' réserve' + (n > 1 ? 's' : '') + ' filtrée' + (n > 1 ? 's' : '') : 'Total du devis') + '</td><td class="num">' + esc(t) + '</td></tr>';
+  $('modale-pied').innerHTML = '<tr><td colspan="11">' + (filtre ? 'Total des ' + n + ' réserve' + (n > 1 ? 's' : '') + ' filtrée' + (n > 1 ? 's' : '') : 'Total du devis') + '</td><td class="num">' + esc(t) + '</td></tr>';
 }
 function puDe(l, B, P) {
   const a = B[l.choix]; if (!a) return null;
   if (l.puForce !== null && l.puForce !== undefined && l.puForce !== '') return Number(l.puForce);
   return L.nombre(a.pu) === null ? null : L.nombre(a.pu) * (L.nombre(P.coef) || 1);
 }
+// Coefficient de refacturation et prix sans coefficient (le prix gardé, puForce, est celui du devis, coefficient compris)
+const coefDe = P => L.nombre(P.coef) || 1;
+const pctCoef = P => String(Math.round((coefDe(P) - 1) * 1000) / 10).replace('.', ',') + ' %';
+function puSansDe(l, B, P) { const pu = puDe(l, B, P); return pu === null ? null : L.arrondi(pu / coefDe(P)); }
 const montant = (l, B, P) => { const pu = puDe(l, B, P); return pu === null ? null : (Number(l.qte) || 0) * pu; };
 function viaObs(l) {
   return l.via === 'observation' && !l.force && l.choix === l.auto
@@ -744,11 +751,12 @@ function ligneHtml(l, i, B, P) {
     '<td>' + (a ? esc(a.des) : '⚠ Non classé') + viaObs(l) + suggObs(l, B) + (l.choix !== l.auto && l.choix ? ' <span class="badge orange">code forcé</span>' : '') + '</td>' +
     '<td>' + esc(l.entr || '') + '</td>' +
     '<td class="num"><input type="number" min="0" step="any" data-c="qte" value="' + esc(l.qte) + '"></td>' +
-    '<td class="num"><input type="number" min="0" step="0.01" data-c="puForce" class="' + (a && puB === null && (l.puForce === null || l.puForce === '') ? 'vide-pu' : '') + '" value="' + (l.puForce === null || l.puForce === undefined ? '' : esc(l.puForce)) + '" placeholder="' + (puB === null ? 'à saisir' : puB.toFixed(2)) + '"></td>' +
+    '<td class="num"><input type="number" min="0" step="0.01" data-c="puSans" class="' + (a && puB === null && (l.puForce === null || l.puForce === '') ? 'vide-pu' : '') + '" value="' + (l.puForce === null || l.puForce === undefined || l.puForce === '' ? '' : L.arrondi(Number(l.puForce) / coefDe(P))) + '" placeholder="' + (puB === null ? 'à saisir' : (puB / coefDe(P)).toFixed(2)) + '"></td>' +
+    '<td class="num"' + (l.puForce === null || l.puForce === undefined || l.puForce === '' ? ' style="color:var(--gris,#888)"' : '') + '>' + L.euros(puDe(l, B, P)) + '</td>' +
     '<td class="num">' + L.euros(mt) + '</td></tr>';
 }
 /* Largeur des colonnes : poignée à droite de chaque en-tête, double-clic = largeur d'origine (mémorisée sur ce poste) */
-const LARG_DEF = { num: 62, plan: 150, emp: 140, constat: 150, obs: 180, code: 100, des: 260, presta: 110, qte: 76, pu: 100, mt: 100 };
+const LARG_DEF = { num: 62, plan: 150, emp: 140, constat: 150, obs: 180, code: 100, des: 260, presta: 110, qte: 76, pu0: 100, pu: 100, mt: 100 };
 const LARG = Object.assign({}, LARG_DEF);
 try { Object.assign(LARG, JSON.parse(localStorage.getItem('devis-largeurs') || '{}')); } catch (e) {}
 function appliquerLargeurs() {
@@ -784,6 +792,7 @@ function cleTri(l, k, B, P) {
     case 'num': return Number(l.num);
     case 'qte': return Number(l.qte);
     case 'pu': return puDe(l, B, P);
+    case 'pu0': return puSansDe(l, B, P);
     case 'mt': return montant(l, B, P);
     case 'code': return l.choix || null;
     case 'des': return a ? a.des : null;
@@ -834,7 +843,7 @@ $('modale-corps').addEventListener('change', ev => {
   const l = MOD.lignes[Number(tr.dataset.i)], c = t.dataset.c;
   if (c === 'choix') l.choix = t.value;
   if (c === 'qte') l.qte = t.value === '' ? 1 : Number(t.value);
-  if (c === 'puForce') l.puForce = t.value === '' ? null : Number(t.value);
+  if (c === 'puSans') l.puForce = t.value === '' ? null : L.arrondi(Number(t.value) * coefDe(param()));
   const B = bpuParCode(), P = param();
   const n = document.createElement('tbody'); n.innerHTML = ligneHtml(l, Number(tr.dataset.i), B, P);
   tr.replaceWith(n.firstChild); appliquerFiltres();
