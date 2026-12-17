@@ -114,12 +114,12 @@
   #r-modeles .liste { min-width: 300px; max-width: min(360px, 90vw); }
   #r-modeles .mod { display: flex; gap: 6px; align-items: center; padding: 5px 4px; border-radius: 5px; font-size: 13px; cursor: pointer; }
   #r-modeles .mod:hover { background: var(--fond); } #r-modeles .mod span { flex: 1; overflow-wrap: anywhere; } #r-modeles .mod i { font-style: normal; color: var(--gris); font-size: 11.5px; white-space: nowrap; }
-  #r-salons .liste { min-width: 320px; max-width: min(380px, 90vw); }
+  #r-salons .liste { min-width: 340px; max-width: min(430px, 92vw); }
   #r-salons .mode { display: flex; gap: 4px; margin-bottom: 6px; } #r-salons .mode label { flex: 1; justify-content: center; border: 1px solid var(--ligne); font-size: 12.5px; padding: 5px 6px; }
   #r-salons .mode label:has(input:checked) { background: #E6F6F2; border-color: var(--vert-fonce); color: var(--vert-fonce); font-weight: 700; } #r-salons .mode input { display: none; }
   #r-salons .plus { margin: 0 2px 8px; font-size: 12.5px; } #r-sal-plus { max-height: 170px; overflow: auto; border: 1px solid var(--ligne); border-radius: 6px; margin-top: 4px; padding: 2px; }
   #r-salons .mod { display: flex; gap: 6px; align-items: center; padding: 5px 4px; border-radius: 5px; font-size: 13px; cursor: pointer; }
-  #r-salons .mod:hover { background: var(--fond); } #r-salons .mod span { flex: 1; overflow-wrap: anywhere; } #r-salons .mod i { font-style: normal; color: var(--gris); font-size: 11.5px; white-space: nowrap; }
+  #r-salons .mod:hover { background: var(--fond); } #r-salons .mod span { flex: 1; min-width: 120px; overflow-wrap: break-word; } #r-salons .mod i { font-style: normal; color: var(--gris); font-size: 11.5px; white-space: nowrap; }
   #r-salons .mod.choisi { background: var(--jaune); } #r-salons .mod em { font-style: normal; font-size: 11px; color: var(--vert-fonce); border: 1px solid var(--vert-fonce); border-radius: 10px; padding: 0 6px; white-space: nowrap; }
   #r-salons .retires { font-size: 12px; margin: 6px 4px 2px; } #r-salons .mod.retire span { color: var(--gris); } #r-salons .mod.retire { cursor: default; }
   #r-salons .mod button[data-remettre] { color: var(--vert); font-size: 12px; text-decoration: underline dotted; }
@@ -1102,7 +1102,7 @@ function dessinerSalons() {
   const M = masques(), filtre = s => !f || L.norm(RAP.nomSalon(s)).indexOf(f) >= 0;
   const vus = SAL.liste.filter(s => !M.has(s.salon) && filtre(s)), retires = SAL.liste.filter(s => M.has(s.salon));
   const ligne = (s, retire) => '<div class="mod' + (retire ? ' retire' : s.id === SAL.id ? ' choisi' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((String(s.halls || '').trim() || 'Aucun espace dans le Planning EBMS') + (s.lies && s.lies.length ? '\nRegroupé avec : ' + s.lies.join(', ') : '')) + '"><span>' + esc(RAP.nomSalon(s)) + '</span>' +
-      (s.lies && s.lies.length ? '<em title="' + esc('Réservation EBMS à part, regroupée avec ce salon : ' + s.lies.join(', ')) + '">+ salles de réunion</em>' : '') +
+      (s.lies && s.lies.length ? '<em title="' + esc('Réservation EBMS à part, regroupée avec ce salon : ' + s.lies.join(', ')) + '">+ salles</em>' : '') +
       (!retire && RAP.evDuSalon(s, evs) ? '<em title="Événement trouvé dans les réserves BatiScript">BatiScript</em>' : '') + '<i>' + esc(RAP.periodeSalon(s).replace(/\/\d{4}(?= au)/, '')) + '</i>' +
       (retire ? '<button data-remettre title="Remettre ce salon dans la liste">remettre</button>' : '<button data-suppr title="Retirer ce salon de la liste, pour toute l\'équipe (il se remet depuis « Salons retirés », en bas de la liste)">×</button>') + '</div>';
   box.innerHTML = (vus.length ? vus.map(s => ligne(s)).join('')
