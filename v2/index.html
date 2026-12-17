@@ -378,7 +378,7 @@ import * as FB from './fb.js?v=9';
 import * as L from './logic.js?v=6';
 import * as OUT from './sortie.js?v=12';
 import * as PLANS from './plans.js?v=1';
-import * as RAP from './rapport.js?v=22';
+import * as RAP from './rapport.js?v=23';
 import * as TRAD from './traduction.js?v=2';
 import * as PHOTOS from './photos.js?v=1';
 import * as DASH from './dashboard.js?v=13';
@@ -1101,7 +1101,8 @@ function dessinerSalons() {
   // salons retirés de la liste (croix) : leurs titres EBMS sont gardés dans DevisParam/config (salon.masques), pour toute l'équipe
   const M = masques(), filtre = s => !f || L.norm(RAP.nomSalon(s)).indexOf(f) >= 0;
   const vus = SAL.liste.filter(s => !M.has(s.salon) && filtre(s)), retires = SAL.liste.filter(s => M.has(s.salon));
-  const ligne = (s, retire) => '<div class="mod' + (retire ? ' retire' : s.id === SAL.id ? ' choisi' : '') + '" data-id="' + esc(s.id) + '" title="' + esc(String(s.halls || '').trim() || 'Aucun espace dans le Planning EBMS') + '"><span>' + esc(RAP.nomSalon(s)) + '</span>' +
+  const ligne = (s, retire) => '<div class="mod' + (retire ? ' retire' : s.id === SAL.id ? ' choisi' : '') + '" data-id="' + esc(s.id) + '" title="' + esc((String(s.halls || '').trim() || 'Aucun espace dans le Planning EBMS') + (s.lies && s.lies.length ? '\nRegroupé avec : ' + s.lies.join(', ') : '')) + '"><span>' + esc(RAP.nomSalon(s)) + '</span>' +
+      (s.lies && s.lies.length ? '<em title="' + esc('Réservation EBMS à part, regroupée avec ce salon : ' + s.lies.join(', ')) + '">+ salles de réunion</em>' : '') +
       (!retire && RAP.evDuSalon(s, evs) ? '<em title="Événement trouvé dans les réserves BatiScript">BatiScript</em>' : '') + '<i>' + esc(RAP.periodeSalon(s).replace(/\/\d{4}(?= au)/, '')) + '</i>' +
       (retire ? '<button data-remettre title="Remettre ce salon dans la liste">remettre</button>' : '<button data-suppr title="Retirer ce salon de la liste, pour toute l\'équipe (il se remet depuis « Salons retirés », en bas de la liste)">×</button>') + '</div>';
   box.innerHTML = (vus.length ? vus.map(s => ligne(s)).join('')

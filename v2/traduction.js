@@ -5,7 +5,7 @@
  * La 1re fois, le navigateur télécharge le modèle français → anglais ; ensuite tout est immédiat.
  * Un petit glossaire passe avant (états BatiScript, oui/non, unités…), et les traductions déjà faites sont gardées
  * dans le navigateur (localStorage) pour aller plus vite la fois suivante. L'événement et l'entreprise restent tels quels. */
-import * as RAP from './rapport.js?v=22';
+import * as RAP from './rapport.js?v=23';
 import * as L from './logic.js?v=5';
 
 const cle = t => L.norm(t).replace(/\s+/g, ' ').trim();

@@ -197,24 +197,54 @@ export function salonsEbms(docs, exclus) {
     }
     return R;
   };
-  const evs = new Map();
+  const evs = new Map(), sp = new Map();
+  // 1er passage : étendue de chaque réservation (tous jours confondus), pour rattacher les salles de réunion à leur salon
+  per.forEach((p, i) => {
+    const o = jourN(p.debut);
+    p.T.forEach(t => {
+      const esp = p.esp[t[0]], titre = String(p.titres[t[3]] || '').trim();
+      if (!esp || !titre || esp[0] === 'Repères') return;
+      reste(o + t[1], o + t[1] + t[2] - 1, i).forEach(([x, y]) => { const e = sp.get(titre); if (e) { e.s = Math.min(e.s, x); e.f = Math.max(e.f, y); } else sp.set(titre, { s: x, f: y }); });
+    });
+  });
+  const lies = liensSalles(sp);
   per.forEach((p, i) => {
     const o = jourN(p.debut), expl = new Map();
     (p.P || []).forEach(q => { if (q[3] === 'E') { if (!expl.has(q[0])) expl.set(q[0], []); expl.get(q[0]).push([o + q[1], o + q[1] + q[2] - 1]); } });
     p.T.forEach(t => {
-      const esp = p.esp[t[0]], titre = String(p.titres[t[3]] || '').trim();
-      if (!esp || !titre || esp[0] === 'Repères') return;
+      const esp = p.esp[t[0]], t0 = String(p.titres[t[3]] || '').trim(), titre = lies.get(t0) || t0, sr = titre !== t0;
+      if (!esp || !t0 || esp[0] === 'Repères') return;
       reste(o + t[1], o + t[1] + t[2] - 1, i).forEach(([x, y]) => {
-        let ev = evs.get(titre); if (!ev) evs.set(titre, ev = { salon: titre, esp: new Set(), d: Infinity, f: -Infinity });
-        ev.esp.add(esp[1]);
-        (expl.get(t[0]) || []).forEach(([a, b]) => { a = Math.max(a, x); b = Math.min(b, y); if (a <= b) { ev.d = Math.min(ev.d, a); ev.f = Math.max(ev.f, b); } });
+        let ev = evs.get(titre); if (!ev) evs.set(titre, ev = { salon: titre, esp: new Set(), d: Infinity, f: -Infinity, sd: Infinity, sf: -Infinity, lies: new Set() });
+        ev.esp.add(esp[1]); if (sr) ev.lies.add(t0);
+        // dates d'exploitation : celles du salon ; celles de ses salles de réunion ne servent que s'il n'en a aucune
+        (expl.get(t[0]) || []).forEach(([a, b]) => { a = Math.max(a, x); b = Math.min(b, y); if (a <= b) { if (sr) { ev.sd = Math.min(ev.sd, a); ev.sf = Math.max(ev.sf, b); } else { ev.d = Math.min(ev.d, a); ev.f = Math.max(ev.f, b); } } });
       });
     });
   });
+  evs.forEach(ev => { if (!isFinite(ev.d)) { ev.d = ev.sd; ev.f = ev.sf; } });
   return [...evs.values()].filter(ev => isFinite(ev.d) && !hors.some(m => L.norm(ev.salon).indexOf(m) >= 0)).map(ev => {
     const esp = [...ev.esp];
-    return { id: 'ebms:' + ev.salon, salon: ev.salon, debut: isoN(ev.d), fin: isoN(ev.f), esp, halls: lisibles(esp).join(', ') };
+    return { id: 'ebms:' + ev.salon, salon: ev.salon, debut: isoN(ev.d), fin: isoN(ev.f), esp, halls: lisibles(esp).join(', '), lies: [...ev.lies] };
   });
+}
+
+/* Salles de réunion d'un salon, réservées à part dans EBMS (« SALLES DE REUNION X », « MEETING ROOMS - X ») : rattachées au salon X
+ * (même nom à l'année près, à 45 jours au plus), comme dans le Planning EBMS de l'appli Équipe. sp : Map titre → {s, f} (jours).
+ * Retour : Map titre des salles de réunion → titre du salon. */
+const SR = /^(salles? de reunions?|meeting rooms?)\b\s*[-–:]*\s*/;
+const coeur = t => L.norm(t).trim().replace(/^#\s*/, '').replace(/\b\d{1,2}\s*[\/.\-]\s*(\d{4}|\d{2})\b/g, ' ').replace(/\b(19|20)\d{2}\b/g, ' ').replace(/\boption\s*\d+\b/g, ' ')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.length > 3 ? w.replace(/s$/, '') : w).join(' ');
+export function liensSalles(sp) {
+  const princ = [...sp.keys()].filter(t => !SR.test(L.norm(t).trim())).map(t => Object.assign({ t, c: coeur(t) }, sp.get(t))), R = new Map();
+  sp.forEach((o, t) => {
+    const n = L.norm(t).trim(); if (!SR.test(n)) return;
+    const c = coeur(n.replace(SR, '')); if (c.length < 3) return;
+    const ec = x => Math.max(0, x.s - o.f, o.s - x.f);
+    const C = princ.filter(x => x.c && (x.c === c || x.c.startsWith(c + ' ') || c.startsWith(x.c + ' ')) && ec(x) <= 45);
+    if (C.length) { C.sort((a, b) => (a.c === c ? 0 : 1) - (b.c === c ? 0 : 1) || ec(a) - ec(b)); R.set(t, C[0].t); }
+  });
+  return R;
 }
 
 // Salons à venir ou tout juste finis d'abord (du plus proche au plus lointain), puis les anciens (du plus récent au plus ancien)
