@@ -344,13 +344,12 @@
       <input type="file" id="ip-fichier" accept=".pdf,.xlsx,.xls,.csv">
       <label class="coche"><input type="checkbox" id="ip-qte" checked> Reprendre les quantités</label>
       <label class="coche" title="Lignes du devis prestataire sans prix (« - », inclus nettoyage salon…) : la réserve passe à 0 € au lieu du prix BPU"><input type="checkbox" id="ip-zero"> Lignes sans prix → 0 €</label>
-      <label class="coche"><input type="checkbox" id="ip-coef"> <span id="ip-coef-lib">Appliquer le coefficient de refacturation</span></label>
     </div>
     <div class="tableau" style="max-height:52vh"><table>
-      <thead><tr><th style="width:70px">N°</th><th>Constat / désignation</th><th class="num" style="width:110px">PU BPU</th><th class="num" style="width:110px">PU importé</th><th class="num" style="width:70px">Qté</th><th style="width:210px">Résultat</th></tr></thead>
+      <thead><tr><th style="width:70px">N°</th><th>Constat / désignation</th><th class="num" style="width:110px" id="ip-t-bpu">PU BPU sans coef.</th><th class="num" style="width:110px" id="ip-t-imp">PU importé sans coef.</th><th class="num" style="width:70px">Qté</th><th style="width:210px">Résultat</th></tr></thead>
       <tbody id="ip-corps"><tr><td colspan="6" class="aide" style="padding:18px">Choisissez un fichier.</td></tr></tbody>
     </table></div>
-    <p class="aide">Rien n'est enregistré à cette étape : les prix sont reportés dans la fenêtre « Voir les réserves » (colonne PU HT), à vérifier puis à valider avec « Enregistrer ». Les réserves absentes du fichier gardent leur prix actuel. Pour revenir au prix BPU d'une réserve, videz sa case PU HT.</p>
+    <p class="aide">Rien n'est enregistré à cette étape : les prix du prestataire sont reportés dans la fenêtre « Voir les réserves », colonne « PU HT sans coef. » (la colonne « avec » est calculée en appliquant le coefficient de refacturation), à vérifier puis à valider avec « Enregistrer ». Les réserves absentes du fichier gardent leur prix actuel. Pour revenir au prix BPU d'une réserve, videz sa case PU HT sans coef.</p>
   </div>
 </div>
 <div class="attente" id="attente"><div class="rond"></div><div id="attente-msg"></div></div>
@@ -897,9 +896,8 @@ let IP = null;
 $('modale-prix').addEventListener('click', () => {
   if (!MOD) return;
   IP = null; $('ip-fichier').value = ''; $('ip-ok').disabled = true;
-  const c = L.nombre(param().coef) || 1;
-  $('ip-coef-lib').textContent = 'Appliquer le coefficient de refacturation (× ' + String(c).replace('.', ',') + ')';
-  $('ip-coef').disabled = c === 1;
+  const P0 = param(), x0 = coefDe(P0) === 1 ? '' : ' sans ' + pctCoef(P0);
+  $('ip-t-bpu').textContent = 'PU BPU' + x0; $('ip-t-imp').textContent = 'PU importé' + x0;
   $('ip-sous').textContent = MOD.salon + ' · devis d\'un prestataire (PDF, Excel ou CSV) : une ligne par réserve, n° de réserve en premier, puis désignation, PU HT et quantité.';
   $('ip-corps').innerHTML = '<tr><td colspan="6" class="aide" style="padding:18px">Choisissez un fichier.</td></tr>';
   $('ip-modale').classList.add('ouverte');
@@ -912,16 +910,17 @@ $('ip-fichier').addEventListener('change', async () => {
   IP = { lignes: r, fichier: f.name };
   apercuPrix();
 });
-['ip-qte', 'ip-zero', 'ip-coef'].forEach(id => $(id).addEventListener('change', () => { if (IP) apercuPrix(); }));
-// Ce que l'import changerait, réserve par réserve
+['ip-qte', 'ip-zero'].forEach(id => $(id).addEventListener('change', () => { if (IP) apercuPrix(); }));
+// Ce que l'import changerait, réserve par réserve. Le prix du prestataire est un prix SANS coefficient :
+// il va dans la colonne « sans » ; le prix gardé (puForce) est celui du devis, coefficient compris.
 function planPrix() {
-  const B = bpuParCode(), P = param(), coef = $('ip-coef').checked ? (L.nombre(P.coef) || 1) : 1;
+  const B = bpuParCode(), P = param(), coef = coefDe(P);
   const idx = new Map(MOD.lignes.map((l, i) => [String(l.num), i]));
   return IP.lignes.map(x => {
     const i = idx.get(String(x.num)), l = i === undefined ? null : MOD.lignes[i];
     const a = l ? B[l.choix] : null;
-    const puB = a && L.nombre(a.pu) !== null ? L.arrondi(L.nombre(a.pu) * (L.nombre(P.coef) || 1)) : null;
-    let pu = x.pu === null ? ($('ip-zero').checked ? 0 : null) : L.arrondi(x.pu * coef);
+    const puB = a && L.nombre(a.pu) !== null ? L.arrondi(L.nombre(a.pu)) : null;
+    const pu = x.pu === null ? ($('ip-zero').checked ? 0 : null) : L.arrondi(x.pu);
     const qte = $('ip-qte').checked && x.qte !== null ? x.qte : null;
     let etat, ok = false;
     if (!l) etat = '<span class="badge alerte">Pas dans ce devis</span>';
@@ -942,8 +941,8 @@ function apercuPrix() {
 }
 $('ip-ok').addEventListener('click', () => {
   if (!IP || !MOD) return;
-  let n = 0;
-  planPrix().filter(p => p.ok).forEach(p => { if (p.pu !== null) p.l.puForce = p.pu; if (p.qte !== null) p.l.qte = p.qte; n++; });
+  let n = 0; const coef = coefDe(param());
+  planPrix().filter(p => p.ok).forEach(p => { if (p.pu !== null) p.l.puForce = L.arrondi(p.pu * coef); if (p.qte !== null) p.l.qte = p.qte; n++; });
   $('ip-modale').classList.remove('ouverte'); IP = null;
   dessinerModale();
   toast(n + ' réserve(s) mise(s) à jour depuis le devis prestataire : vérifiez puis cliquez sur « Enregistrer ».');
